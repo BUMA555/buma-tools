@@ -18,6 +18,8 @@ Every route is statically generated in 22 languages for crawlable titles, descri
 
 ## Games
 
+- Turngate (旋门迷阵): a daily rotating-gate maze with a short tutorial, an escalating campaign, deterministic challenge links, and downloadable result cards
+- Stacklock: layered triple-tile match
 - Number Shift (2048-style puzzle)
 - Hidden Field (minesweeper)
 - Snake Circuit

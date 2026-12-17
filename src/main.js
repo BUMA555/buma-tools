@@ -34,11 +34,14 @@ import {
   RefreshCw,
   FilePlus2,
   Gamepad2,
-  Grid2X2
+  Grid2X2,
+  Map
 } from "lucide";
 import { catalog, categoryKeys } from "./catalog.js";
 import { games } from "./games/catalog.js";
 import { gameCopy } from "./game-copy.js";
+import { stacklockCopy } from "./games/stacklock-copy.js";
+import { turngateCopy } from "./games/turngate-copy.js";
 import { locales, supportedLocales } from "./locales.js";
 
 const site = window.__BUMA_TOOLS__ ?? {
@@ -83,7 +86,8 @@ const iconSet = {
   RefreshCw,
   FilePlus2,
   Gamepad2,
-  Grid2X2
+  Grid2X2,
+  Map
 };
 let activeCategory = "all";
 let activeSearch = "";
@@ -189,6 +193,8 @@ async function setupGame() {
   if (!gameSlug) return;
   const root = document.querySelector("#game-app");
   const loaders = {
+    "rotating-maze": () => import("./games/turngate.js"),
+    stacklock: () => import("./games/stacklock.js"),
     "2048-number-merge": () => import("./games/number-merge.js"),
     minesweeper: () => import("./games/minesweeper.js"),
     "snake-game": () => import("./games/snake-circuit.js")
@@ -200,8 +206,15 @@ async function setupGame() {
   }
   try {
     const game = await load();
-    game.mount(root, { ui: gameCopy[localeCode].ui, language: localeCode });
-  } catch {
+    const ui = {
+      ...gameCopy[localeCode].ui,
+      ...(gameSlug === "stacklock" || gameSlug === "rotating-maze" ? stacklockCopy[localeCode] : {}),
+      ...(gameSlug === "rotating-maze" ? turngateCopy[localeCode] : {}),
+      download: locale.ui.download
+    };
+    game.mount(root, { ui, language: localeCode });
+  } catch (error) {
+    console.error(`Failed to load game: ${gameSlug}`, error);
     root.textContent = ui.error;
   }
 }

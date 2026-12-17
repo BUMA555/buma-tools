@@ -27,7 +27,9 @@ def main():
 
         open_page(desktop, "zh-CN/games/")
         assert desktop.locator("h1").inner_text() == "免费在线小游戏"
-        assert desktop.locator(".game-directory-card").count() == 3
+        assert desktop.locator(".game-directory-card").count() == 5
+        assert "rotating-maze" in desktop.locator(".game-directory-card").first.get_attribute("href")
+        assert desktop.locator(".game-featured").count() == 1
         desktop.screenshot(path="dist/qa-games-directory.png", full_page=True)
         desktop.locator("#tool-search").fill("2048")
         assert desktop.locator(".game-directory-card:visible").count() == 1
@@ -35,6 +37,91 @@ def main():
         desktop.locator("#tool-search").fill("no matching game")
         assert desktop.locator("#empty-state").is_visible()
         desktop.locator("#tool-search").fill("")
+
+        desktop.add_init_script(
+            """Object.defineProperty(navigator, "share", {
+              configurable: true,
+              value: async (payload) => { window.__lastShare = payload; }
+            });"""
+        )
+        open_page(desktop, "zh-CN/games/rotating-maze/")
+        assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
+            "/zh-CN/games/rotating-maze/"
+        )
+        assert desktop.locator('script[type="application/ld+json"]').count() == 1
+        turngate_board = desktop.locator("#game-board")
+        assert turngate_board.locator(".turngate-cell").count() == 9
+        assert turngate_board.locator(".turngate-cell.is-reachable:not(:disabled)").count() == 1
+        for cell_index in [3, 4, 1, 2]:
+            turngate_board.locator(f'[data-cell-index="{cell_index}"]').click()
+        assert desktop.locator("#game-status").get_attribute("data-state") == "success"
+        desktop.locator('[data-game-action="next"]').click()
+        assert desktop.locator(".turngate-cell").count() == 25
+        assert desktop.locator("#turngate-stage").inner_text() == "2/3"
+        initial_turngate_board = [
+            (cell.get_attribute("data-cell-index"), cell.get_attribute("class"))
+            for cell in turngate_board.locator(".turngate-cell").all()
+        ]
+        desktop.locator('[data-game-action="share"]').click()
+        desktop.wait_for_function("window.__lastShare !== undefined")
+        turngate_share = desktop.evaluate("window.__lastShare")
+        assert "challenge=" in turngate_share["url"]
+        with desktop.expect_download() as turngate_card_download:
+            desktop.locator('[data-game-action="save-card"]').click()
+        turngate_card = turngate_card_download.value
+        assert turngate_card.suggested_filename.startswith("turngate-")
+        turngate_card.save_as("dist/qa-turngate-share.png")
+        desktop.goto(turngate_share["url"], wait_until="domcontentloaded")
+        desktop.locator("#game-board").wait_for(state="visible")
+        replayed_turngate_board = [
+            (cell.get_attribute("data-cell-index"), cell.get_attribute("class"))
+            for cell in desktop.locator("#game-board .turngate-cell").all()
+        ]
+        assert replayed_turngate_board == initial_turngate_board
+        desktop.screenshot(path="dist/qa-turngate-desktop.png", full_page=True)
+        desktop.goto(f"{BASE_URL}/zh-CN/games/rotating-maze/?challenge=1.0.1", wait_until="domcontentloaded")
+        desktop.locator("#game-board").wait_for(state="visible")
+        for cell_index in [3, 4, 1, 2]:
+            desktop.locator(f'#game-board [data-cell-index="{cell_index}"]').click()
+        assert "超过步数目标" in desktop.locator("#game-status").inner_text()
+
+        open_page(desktop, "zh-CN/games/stacklock/")
+        assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
+            "/zh-CN/games/stacklock/"
+        )
+        assert desktop.locator('script[type="application/ld+json"]').count() == 1
+        stack_board = desktop.locator("#game-board")
+        assert stack_board.locator(".unlock-stack:not(:disabled)").count() == 3
+        assert desktop.locator("#unlock-tray > span").count() == 7
+        assert "2048" not in desktop.locator("#game-status").inner_text()
+        assert desktop.locator(".game-hint").inner_text().strip()
+        initial_stack = [
+            (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
+            for tile in stack_board.locator(".unlock-stack").all()
+        ]
+        with desktop.expect_download() as card_download:
+            desktop.locator('[data-game-action="save-card"]').click()
+        card = card_download.value
+        assert card.suggested_filename.startswith("stacklock-")
+        card.save_as("dist/qa-stacklock-share.png")
+        desktop.locator('[data-mode="campaign"]').click()
+        assert desktop.locator('[data-mode="campaign"]').get_attribute("aria-pressed") == "true"
+        assert desktop.locator("#unlock-tray-count").inner_text() == "0/7"
+        desktop.locator('[data-mode="daily"]').click()
+        stack_board.locator(".unlock-stack:not(:disabled)").first.click()
+        assert desktop.locator("#unlock-tray-count").inner_text() == "1/7"
+        desktop.locator('[data-game-action="share"]').click()
+        desktop.wait_for_function("window.__lastShare !== undefined")
+        share_payload = desktop.evaluate("window.__lastShare")
+        assert "challenge=" in share_payload["url"]
+        desktop.goto(share_payload["url"], wait_until="domcontentloaded")
+        desktop.locator("#game-board").wait_for(state="visible")
+        replayed_stack = [
+            (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
+            for tile in desktop.locator("#game-board .unlock-stack").all()
+        ]
+        assert replayed_stack == initial_stack
+        desktop.screenshot(path="dist/qa-stacklock-desktop.png", full_page=True)
 
         open_page(desktop, "zh-CN/games/2048-number-merge/")
         assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
@@ -114,6 +201,22 @@ def main():
             has_touch=True,
         )
         mobile.on("pageerror", lambda error: browser_errors.append(str(error)))
+        open_page(mobile, "en/games/stacklock/")
+        stack_board = mobile.locator("#game-board")
+        assert stack_board.is_visible()
+        assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        stack_board.locator(".unlock-stack:not(:disabled)").first.tap()
+        assert mobile.locator("#unlock-tray-count").inner_text() == "1/7"
+        mobile.screenshot(path="dist/qa-stacklock-mobile.png", full_page=True)
+
+        open_page(mobile, "en/games/rotating-maze/")
+        turngate_mobile = mobile.locator("#game-board")
+        assert turngate_mobile.locator(".turngate-cell").count() == 9
+        assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        turngate_mobile.locator('[data-cell-index="3"]').tap()
+        assert mobile.locator("#turngate-moves").inner_text() == "1"
+        mobile.screenshot(path="dist/qa-turngate-mobile.png", full_page=True)
+
         open_page(mobile, "zh-CN/games/2048-number-merge/")
         mobile_board = mobile.locator("#game-board")
         assert mobile_board.is_visible()
@@ -130,8 +233,8 @@ def main():
     assert not browser_errors, "\n".join(browser_errors)
     sitemap = ElementTree.parse("dist/sitemap.xml").getroot()
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    assert len(sitemap.findall("s:url", namespace)) == 352
-    print("PASS: localized directory, SEO metadata, merge, minesweeper, snake, and mobile layout")
+    assert len(sitemap.findall("s:url", namespace)) == 396
+    print("PASS: localized directory, Turngate, SEO metadata, all games, and mobile layouts")
 
 
 if __name__ == "__main__":

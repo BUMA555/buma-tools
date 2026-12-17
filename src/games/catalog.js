@@ -1,5 +1,36 @@
 export const games = [
   {
+    slug: "rotating-maze",
+    module: "turngate",
+    icon: "map",
+    searchTerms: [
+      "rotating maze",
+      "maze puzzle",
+      "daily maze",
+      "gate puzzle",
+      "labyrinth game",
+      "迷宫",
+      "旋转迷宫",
+      "迷宮",
+      "回転迷路"
+    ]
+  },
+  {
+    slug: "stacklock",
+    module: "stacklock",
+    icon: "grid-2x2",
+    searchTerms: [
+      "stacklock",
+      "tile match",
+      "triple tile",
+      "daily tile puzzle",
+      "layer puzzle",
+      "三消",
+      "叠层消除",
+      "每日消除"
+    ]
+  },
+  {
     slug: "2048-number-merge",
     module: "number-merge",
     icon: "grid-2x2",

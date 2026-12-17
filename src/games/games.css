@@ -13,6 +13,37 @@
   height: 40px;
 }
 
+.game-directory-card.game-featured {
+  grid-column: 1 / -1;
+  min-height: 154px;
+  align-items: center;
+  padding: 22px;
+  border-color: #b4d2c2;
+  background: #eef7f1;
+}
+
+.game-directory-card.game-featured .tool-icon {
+  width: 48px;
+  height: 48px;
+  color: #fff;
+  background: #245c4b;
+}
+
+.game-directory-card.game-featured .tool-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.game-directory-card.game-featured .tool-card-copy strong {
+  font-size: 17px;
+}
+
+.game-directory-card.game-featured .tool-card-copy span {
+  max-width: 720px;
+  font-size: 12px;
+  -webkit-line-clamp: 3;
+}
+
 .game-workspace {
   max-width: 720px;
   margin-inline: auto;
@@ -164,6 +195,168 @@
   text-align: center;
 }
 
+.turngate-game {
+  width: 100%;
+}
+
+.turngate-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #f3f7f4;
+}
+
+.turngate-mode {
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.turngate-mode.is-selected {
+  border-color: #b9d4c7;
+  color: var(--green-dark);
+  background: #fff;
+}
+
+.turngate-board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.turngate-board-head strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.turngate-board-head span {
+  text-align: end;
+}
+
+.turngate-board {
+  display: grid;
+  width: min(100%, 424px);
+  aspect-ratio: 1;
+  grid-template-columns: repeat(var(--turngate-size, 5), minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 7px);
+  margin-inline: auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.turngate-cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d9e3dc;
+  border-radius: 5px;
+  color: var(--ink);
+  background: #f8faf8;
+  transition: border-color 100ms ease, background-color 100ms ease, transform 100ms ease;
+}
+
+.turngate-cell.is-wall {
+  border-color: #3d4a43;
+  background: #4b5951;
+}
+
+.turngate-cell.is-gate {
+  border-color: #b4d4c4;
+  background: #e8f3ec;
+}
+
+.turngate-cell.is-reachable {
+  border-color: #347c61;
+  box-shadow: inset 0 0 0 2px #347c61;
+  cursor: pointer;
+}
+
+.turngate-cell.is-reachable:hover {
+  background: #d6ebdd;
+}
+
+.turngate-cell.is-trail:not(.is-player) {
+  background: #e5eee8;
+}
+
+.turngate-cell.is-exit {
+  border-color: #cfab36;
+  color: #725c08;
+  background: #fff3c3;
+}
+
+.turngate-cell:focus-visible {
+  z-index: 1;
+  outline: 3px solid #d17455;
+  outline-offset: 1px;
+}
+
+.turngate-glyph {
+  width: 72%;
+  height: 72%;
+  overflow: visible;
+  fill: none;
+  stroke: #28694f;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.4;
+}
+
+.turngate-glyph circle {
+  fill: #28694f;
+  stroke: none;
+}
+
+.turngate-wall {
+  width: 28%;
+  height: 28%;
+  border: 1px solid #68766d;
+  border-radius: 2px;
+  background: #718077;
+}
+
+.turngate-player {
+  width: 38%;
+  aspect-ratio: 1;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #df7351;
+  box-shadow: 0 0 0 2px #a94432;
+}
+
+.turngate-start {
+  color: #247053;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.turngate-exit {
+  color: #a8810d;
+  font-size: 25px;
+  line-height: 1;
+}
+
+.turngate-rule {
+  min-height: 20px;
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .mine-board {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -299,6 +492,20 @@
     min-height: 100px;
   }
 
+  .game-directory-card.game-featured {
+    min-height: 132px;
+    padding: 14px;
+  }
+
+  .game-directory-card.game-featured .tool-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .game-directory-card.game-featured .tool-card-copy strong {
+    font-size: 14px;
+  }
+
   .game-frame {
     padding: 12px;
   }
@@ -331,5 +538,17 @@
 
   .game-controls {
     gap: 6px;
+  }
+
+  .turngate-board-head {
+    font-size: 11px;
+  }
+
+  .turngate-cell {
+    border-radius: 4px;
+  }
+
+  .turngate-exit {
+    font-size: clamp(16px, 6vw, 23px);
   }
 }

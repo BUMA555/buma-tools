@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { catalog, categoryKeys } from "../src/catalog.js";
 import { games } from "../src/games/catalog.js";
 import { gameCopy } from "../src/game-copy.js";
+import { stacklockCopy } from "../src/games/stacklock-copy.js";
+import { turngateCopy } from "../src/games/turngate-copy.js";
 import { locales, supportedLocales } from "../src/locales.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -65,7 +67,13 @@ for (const localeCode of supportedLocales) {
     const currentGame = gameSlug ? games.find((item) => item.slug === gameSlug) : null;
     if (gameSlug && !currentGame) throw new Error(`Unknown game route: ${gameSlug}`);
     const gameLocale = gameCopy[code];
-    const currentGameCopy = currentGame ? gameLocale.games[currentGame.module] : null;
+    const currentGameCopy = currentGame
+      ? currentGame.module === "stacklock"
+        ? stacklockCopy[code]
+        : currentGame.module === "turngate"
+          ? turngateCopy[code]
+          : gameLocale.games[currentGame.module]
+      : null;
     const route = currentGame
       ? `${code}/games/${currentGame.slug}/`
       : gamesIndex
@@ -193,8 +201,13 @@ function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
   const gameLocale = gameCopy[localeCode];
   if (gamesIndex) {
     const cards = games.map((game) => {
-      const copy = gameLocale.games[game.module];
-      return `<a class="tool-card game-directory-card" data-game-card="true" data-slug="${escapeAttribute(game.slug)}" href="${escapeAttribute(`${basePath}${localeCode}/games/${game.slug}/`)}">
+      const copy = game.module === "stacklock"
+        ? stacklockCopy[localeCode]
+        : game.module === "turngate"
+          ? turngateCopy[localeCode]
+          : gameLocale.games[game.module];
+      const featured = game.module === "turngate";
+      return `<a class="tool-card game-directory-card${featured ? " game-featured" : ""}" data-game-card="true" data-slug="${escapeAttribute(game.slug)}" href="${escapeAttribute(`${basePath}${localeCode}/games/${game.slug}/`)}">
         <span class="tool-icon"><i data-lucide="${escapeAttribute(game.icon)}" aria-hidden="true"></i></span>
         <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
         <i class="card-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
@@ -211,7 +224,11 @@ function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
 
   if (gameSlug) {
     const game = games.find((item) => item.slug === gameSlug);
-    const copy = gameLocale.games[game.module];
+    const copy = game.module === "stacklock"
+      ? stacklockCopy[localeCode]
+      : game.module === "turngate"
+        ? turngateCopy[localeCode]
+        : gameLocale.games[game.module];
     return `<nav class="breadcrumbs"><a href="${escapeAttribute(`${basePath}${localeCode}/games/`)}">${escapeHtml(gameLocale.ui.gamesNav)}</a><span>/</span><span>${escapeHtml(copy.title)}</span></nav>
       <section class="page-heading tool-page-heading">
         <div><p class="eyebrow">${escapeHtml(gameLocale.ui.gamesNav)}</p>
@@ -321,7 +338,11 @@ function validateLocales() {
       throw new Error(`Missing localized game navigation copy in ${code}`);
     }
     for (const game of games) {
-      const copy = gameLocale.games[game.module];
+      const copy = game.module === "stacklock"
+        ? stacklockCopy[code]
+        : game.module === "turngate"
+          ? turngateCopy[code]
+          : gameLocale.games[game.module];
       if (!copy?.title?.trim() || !copy?.description?.trim()) {
         throw new Error(`Missing localized content for game ${game.module} in ${code}`);
       }
