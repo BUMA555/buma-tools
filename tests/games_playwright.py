@@ -1,6 +1,7 @@
 import os
 from pathlib import Path
 from xml.etree import ElementTree
+from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
@@ -71,6 +72,14 @@ def main():
         assert desktop.locator("#game-best").inner_text() != "999 秒"
 
         desktop.locator('[data-game-action="new"]').click()
+        mine_board.locator('[data-cell="55"]').click()
+        mine_board.locator(f'[data-cell="{min(mines)}"]').click()
+        revealed_mines = mine_board.locator(".mine-cell.is-mine")
+        assert revealed_mines.count() == 15
+        assert all(cell.inner_text() == "●" for cell in revealed_mines.all())
+        assert all("," in (cell.get_attribute("aria-label") or "") for cell in revealed_mines.all())
+
+        desktop.locator('[data-game-action="new"]').click()
         desktop.locator('[data-mine-mode="flag"]').click()
         closed_cell = mine_board.locator("[data-cell]:not(.is-open)").first
         closed_cell.click()
@@ -120,7 +129,8 @@ def main():
 
         browser.close()
     assert not browser_errors, "\n".join(browser_errors)
-    sitemap = ElementTree.parse("dist/sitemap.xml").getroot()
+    with urlopen(f"{BASE_URL}/sitemap.xml") as response:
+        sitemap = ElementTree.parse(response).getroot()
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     assert len(sitemap.findall("s:url", namespace)) == 352
     print("PASS: localized directory, SEO metadata, merge, minesweeper, snake, and mobile layout")

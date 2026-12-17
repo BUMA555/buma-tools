@@ -151,7 +151,7 @@ for (const localeCode of supportedLocales) {
       "@@OG_IMAGE@@": escapeAttribute(`${siteRoot}assets/og-card.svg`),
       "@@HOME_HREF@@": escapeAttribute(`${basePath}${code}/`),
       "@@GAMES_HREF@@": escapeAttribute(`${basePath}${code}/games/`),
-      "@@SEARCH@@": escapeAttribute(currentLocale.ui.search),
+      "@@SEARCH@@": escapeAttribute(gamesIndex ? gameLocale.ui.search : currentLocale.ui.search),
       "@@SEARCH_HIDDEN@@": slug || gameSlug ? "hidden" : "",
       "@@LANGUAGE@@": escapeAttribute(currentLocale.ui.language),
       "@@ALL_TOOLS@@": escapeHtml(currentLocale.ui.allTools),

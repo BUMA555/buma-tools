@@ -119,6 +119,7 @@ export function mount(root, { ui, language }) {
 
   const onKey = (event) => {
     if (!(event.target instanceof Node) || !root.contains(event.target)) return;
+    if (!boardElement.contains(event.target) && !boardElement.contains(document.activeElement)) return;
     const keys = {
       ArrowLeft: "left", a: "left", A: "left",
       ArrowRight: "right", d: "right", D: "right",
@@ -130,7 +131,7 @@ export function mount(root, { ui, language }) {
     event.preventDefault();
     move(direction);
   };
-  document.addEventListener("keydown", onKey);
+  root.addEventListener("keydown", onKey);
   root.addEventListener("click", (event) => {
     const action = event.target.closest("[data-game-action]")?.dataset.gameAction;
     if (action === "new") reset();
@@ -144,6 +145,7 @@ export function mount(root, { ui, language }) {
     }
   });
   boardElement.addEventListener("pointerdown", (event) => {
+    boardElement.focus({ preventScroll: true });
     touchStart = { x: event.clientX, y: event.clientY };
   });
   boardElement.addEventListener("pointerup", (event) => {

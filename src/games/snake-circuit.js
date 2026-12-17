@@ -132,14 +132,16 @@ export function mount(root, { ui, language }) {
     direction = nextDirection;
     const vector = VECTORS[direction];
     const head = { x: snake[0].x + vector.x, y: snake[0].y + vector.y };
-    const eating = head.y * SIZE + head.x === food;
     if (head.x < 0 || head.x >= SIZE || head.y < 0 || head.y >= SIZE) return endGame();
+    const nextIndex = head.y * SIZE + head.x;
+    const eating = nextIndex === food;
     const collisionBody = eating ? snake : snake.slice(0, -1);
     if (collisionBody.some((part) => part.x === head.x && part.y === head.y)) return endGame();
     snake.unshift(head);
     if (eating) {
       score += 1;
       saveBest("snake-circuit", score);
+      if (snake.length === SIZE * SIZE) return winGame();
       if (!placeFood()) return winGame();
       setStatus(root, `${ui.score}: ${formatCount(score, language)} ${ui.points}`);
     } else {
@@ -166,6 +168,7 @@ export function mount(root, { ui, language }) {
 
   const onKey = (event) => {
     if (!(event.target instanceof Node) || !root.contains(event.target)) return;
+    if (!boardElement.contains(event.target) && !boardElement.contains(document.activeElement)) return;
     const keyDirections = {
       ArrowUp: "up", w: "up", W: "up",
       ArrowDown: "down", s: "down", S: "down",
@@ -188,7 +191,10 @@ export function mount(root, { ui, language }) {
     render();
   };
 
-  document.addEventListener("keydown", onKey);
+  root.addEventListener("keydown", onKey);
+  boardElement.addEventListener("pointerdown", () => {
+    boardElement.focus({ preventScroll: true });
+  });
   root.addEventListener("click", (event) => {
     const action = event.target.closest("[data-game-action]")?.dataset.gameAction;
     if (action === "new") reset();

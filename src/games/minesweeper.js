@@ -68,6 +68,10 @@ export function mount(root, { ui, language }) {
   };
 
   const render = () => {
+    const activeCell = document.activeElement?.closest?.("[data-cell]");
+    const focusIndex = activeCell && boardElement.contains(activeCell)
+      ? activeCell.dataset.cell
+      : null;
     boardElement.innerHTML = cells.map((cell, index) => {
       const row = Math.floor(index / WIDTH) + 1;
       const column = index % WIDTH + 1;
@@ -87,11 +91,11 @@ export function mount(root, { ui, language }) {
           : "";
       const label = isMineShown
         ? `${ui.mines}, ${row}, ${column}`
-        : cell.flagged
-        ? `${ui.markCell}, ${row}, ${column}`
         : cell.revealed
           ? `${cell.mine ? ui.mines : ui.safeCell}, ${row}, ${column}, ${cell.adjacent}`
-          : `${ui.revealMode}, ${row}, ${column}`;
+          : cell.flagged
+            ? `${ui.markCell}, ${row}, ${column}`
+            : `${ui.revealMode}, ${row}, ${column}`;
       return `<button class="${classes}" type="button" data-cell="${index}" aria-label="${label}" aria-pressed="${cell.flagged}">${content}</button>`;
     }).join("");
     root.querySelector("#game-flags").textContent = formatCount(flags, language);
@@ -101,6 +105,9 @@ export function mount(root, { ui, language }) {
       ? `${formatCount(best, language)} ${ui.seconds}`
       : "-";
     showTime();
+    if (focusIndex !== null) {
+      boardElement.querySelector(`[data-cell="${focusIndex}"]`)?.focus({ preventScroll: true });
+    }
   };
 
   const reset = () => {
