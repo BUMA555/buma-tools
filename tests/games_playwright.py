@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
 from xml.etree import ElementTree
-from urllib.request import urlopen
 
 from playwright.sync_api import sync_playwright
 
@@ -11,7 +10,8 @@ BASE_URL = os.environ.get("GAME_TEST_BASE", "http://127.0.0.1:4173/buma-tools").
 
 def open_page(page, route):
     page.goto(f"{BASE_URL}/{route}", wait_until="domcontentloaded")
-    page.wait_for_load_state("networkidle")
+    if "/games/" in route and not route.endswith("/games/"):
+        page.locator("#game-board").wait_for(state="visible")
 
 
 def main():
@@ -103,10 +103,9 @@ def main():
 
         english_game_url = f"{BASE_URL}/en/games/snake-game/"
         desktop.goto(english_game_url, wait_until="domcontentloaded")
-        desktop.wait_for_load_state("networkidle")
         desktop.locator("#language-select").select_option("fr")
         desktop.wait_for_url("**/fr/games/snake-game/")
-        desktop.wait_for_load_state("networkidle")
+        desktop.locator("#game-board").wait_for(state="visible")
         assert desktop.url.endswith("/fr/games/snake-game/")
 
         mobile = browser.new_page(
@@ -129,8 +128,7 @@ def main():
 
         browser.close()
     assert not browser_errors, "\n".join(browser_errors)
-    with urlopen(f"{BASE_URL}/sitemap.xml") as response:
-        sitemap = ElementTree.parse(response).getroot()
+    sitemap = ElementTree.parse("dist/sitemap.xml").getroot()
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     assert len(sitemap.findall("s:url", namespace)) == 352
     print("PASS: localized directory, SEO metadata, merge, minesweeper, snake, and mobile layout")
