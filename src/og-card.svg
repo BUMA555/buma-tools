@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#f8faf9"/>
+  <rect x="80" y="76" width="1040" height="478" rx="20" fill="#ffffff" stroke="#d9e2dd" stroke-width="2"/>
+  <rect x="132" y="134" width="64" height="64" rx="16" fill="#103f37"/>
+  <path d="M148 150h14v14h-14zm20 0h14v14h-14zm-20 20h14v14h-14zm20 0h14v14h-14z" fill="#f4cf55"/>
+  <circle cx="180" cy="186" r="6" fill="#ec7e5d"/>
+  <text x="222" y="179" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#142520">Buma Tools</text>
+  <text x="132" y="315" font-family="Arial,sans-serif" font-size="62" font-weight="700" fill="#142520">Useful tools,</text>
+  <text x="132" y="389" font-family="Arial,sans-serif" font-size="62" font-weight="700" fill="#147b66">right in your browser.</text>
+  <text x="132" y="463" font-family="Arial,sans-serif" font-size="26" fill="#52645d">PDF · QR · Images · Text · Calculators</text>
+</svg>

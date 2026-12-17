@@ -1,0 +1,263 @@
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { catalog, categoryKeys } from "../src/catalog.js";
+import { locales, supportedLocales } from "../src/locales.js";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const output = path.join(root, "dist");
+const temp = path.join(root, ".vite-build");
+const basePath = normalizeBase(process.env.BASE_PATH ?? "/");
+const origin = (process.env.SITE_ORIGIN ?? "https://buma555.github.io").replace(/\/+$/, "");
+const siteRoot = `${origin}${basePath}`;
+const requiredUi = [
+  "allTools", "search", "categories", "home", "open", "back", "input", "output", "clear",
+  "copy", "download", "generate", "convert", "format", "minify", "compress", "merge",
+  "extract", "loading", "noFile", "privacy", "browserOnly", "trySample", "result",
+  "language", "pageTitle", "pageDescription", "sample", "text", "characters", "words",
+  "lines", "quality", "maxWidth", "originalSize", "newSize", "selectFiles", "pages",
+  "pageRange", "cost", "price", "fee", "quantity", "discount", "salePrice", "profit",
+  "margin", "markup", "seconds", "milliseconds", "dateTime", "from", "to", "length",
+  "weight", "temperature", "celsius", "fahrenheit", "meters", "feet", "kilograms",
+  "pounds", "formatHint", "invalidInput", "success", "error", "copySuccess", "downloadResult",
+  "dropFiles", "generateAgain", "category", "aboutTool", "uppercase", "lowercase",
+  "deduplicate", "trimLines", "now", "formatDate", "selectCategory", "qualityValue",
+  "createPdf", "downloadPng", "color", "timestamp", "unit", "savings", "profitHint"
+];
+
+assertInside(root, output);
+assertInside(root, temp);
+validateLocales();
+
+const build = spawnSync(
+  process.execPath,
+  [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"],
+  {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, BASE_PATH: basePath }
+  }
+);
+if (build.status !== 0) process.exit(build.status ?? 1);
+
+const compiledTemplate = await readFile(path.join(temp, "index.html"), "utf8");
+const assetDir = path.join(temp, "assets");
+const assets = (await readdir(assetDir)).filter((file) => !file.endsWith(".map"));
+
+await rm(output, { recursive: true, force: true });
+await mkdir(path.join(output, "assets"), { recursive: true });
+for (const asset of assets) await cp(path.join(assetDir, asset), path.join(output, "assets", asset));
+await cp(path.join(root, "src", "favicon.svg"), path.join(output, "assets", "favicon.svg"));
+await cp(path.join(root, "src", "og-card.svg"), path.join(output, "assets", "og-card.svg"));
+
+for (const localeCode of supportedLocales) {
+  const locale = locales[localeCode];
+  await writeRoute(localeCode, null);
+  for (const tool of catalog) await writeRoute(localeCode, tool.slug);
+
+  async function writeRoute(code, slug) {
+    const currentLocale = locales[code];
+    const route = slug ? `${code}/${slug}/` : `${code}/`;
+    const canonical = `${siteRoot}${route}`;
+    const title = slug
+      ? `${currentLocale.tools[slug].title} | Buma Tools`
+      : currentLocale.ui.pageTitle;
+    const description = slug
+      ? currentLocale.tools[slug].description
+      : currentLocale.ui.pageDescription;
+    const alternates = [
+      ...supportedLocales.map((alternate) =>
+        `<link rel="alternate" hreflang="${alternate}" href="${escapeAttribute(`${siteRoot}${alternate}/${slug ? `${slug}/` : ""}`)}">`
+      ),
+      `<link rel="alternate" hreflang="x-default" href="${escapeAttribute(`${siteRoot}en/${slug ? `${slug}/` : ""}`)}">`
+    ].join("\n    ");
+    const schema = {
+      "@context": "https://schema.org",
+      "@type": slug ? "WebApplication" : "WebSite",
+      name: slug ? currentLocale.tools[slug].title : "Buma Tools",
+      url: canonical,
+      inLanguage: code,
+      description,
+      ...(slug
+        ? {
+            applicationCategory: "UtilitiesApplication",
+            operatingSystem: "Any",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
+          }
+        : {})
+    };
+
+    const siteConfig = {
+      locale: code,
+      tool: slug,
+      basePath,
+      homeHref: `${basePath}${code}/`
+    };
+    const mainContent = renderMainContent(code, slug);
+    const replacements = {
+      "@@LANG@@": code,
+      "@@DIR@@": ["ar", "ur"].includes(code) ? "rtl" : "ltr",
+      "@@TITLE@@": escapeHtml(title),
+      "@@DESCRIPTION@@": escapeAttribute(description),
+      "@@CANONICAL@@": escapeAttribute(canonical),
+      "@@ALTERNATES@@": alternates,
+      "@@OG_IMAGE@@": escapeAttribute(`${siteRoot}assets/og-card.svg`),
+      "@@HOME_HREF@@": escapeAttribute(`${basePath}${code}/`),
+      "@@SEARCH@@": escapeAttribute(currentLocale.ui.search),
+      "@@LANGUAGE@@": escapeAttribute(currentLocale.ui.language),
+      "@@ALL_TOOLS@@": escapeHtml(currentLocale.ui.allTools),
+      "@@CATEGORIES@@": escapeHtml(currentLocale.ui.categories),
+      "@@BROWSER_ONLY@@": escapeHtml(currentLocale.ui.browserOnly),
+      "@@PRIVACY@@": escapeHtml(currentLocale.ui.privacy),
+      "@@CATEGORY_LINKS@@": renderCategoryLinks(code, slug),
+      "@@MAIN_CONTENT@@": mainContent,
+      "@@SITE_CONFIG@@": JSON.stringify(siteConfig).replace(/</g, "\\u003c"),
+      "@@ASSET_BASE@@": basePath,
+      "@@HOME_ACTIVE@@": slug ? "" : "is-active"
+    };
+
+    let html = compiledTemplate;
+    for (const [token, value] of Object.entries(replacements)) html = html.replaceAll(token, value);
+    if (html.includes("@@")) throw new Error(`Unreplaced template token in ${route}`);
+
+    const file = path.join(output, route, "index.html");
+    assertInside(output, file);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, html, "utf8");
+  }
+}
+
+await writeFile(path.join(output, "index.html"), await readFile(path.join(output, "en", "index.html"), "utf8"), "utf8");
+const sitemap = createSitemap();
+await writeFile(path.join(output, "sitemap.xml"), sitemap, "utf8");
+await writeFile(path.join(output, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${siteRoot}sitemap.xml\n`, "utf8");
+await writeFile(path.join(output, ".nojekyll"), "", "utf8");
+await writeFile(path.join(output, "404.html"), createNotFound(), "utf8");
+await rm(temp, { recursive: true, force: true });
+
+console.log(`Built ${supportedLocales.length * (catalog.length + 1)} localized routes to ${output}`);
+
+function renderMainContent(localeCode, slug) {
+  const locale = locales[localeCode];
+  if (!slug) {
+    const cards = catalog.map((tool) => {
+      const copy = locale.tools[tool.slug];
+      return `<a class="tool-card" data-tool-card data-category="${tool.category}" href="${escapeAttribute(`${basePath}${localeCode}/${tool.slug}/`)}">
+        <span class="tool-icon" data-icon="${escapeAttribute(tool.icon)}"></span>
+        <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
+        <i class="card-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
+      </a>`;
+    }).join("\n");
+    const categoryButtons = categoryKeys.map((category) =>
+      `<button class="category-chip" type="button" data-category-filter="${category}">${escapeHtml(locale.categories[category])}</button>`
+    ).join("");
+    return `<section class="page-heading">
+      <div><p class="eyebrow">${escapeHtml(locale.ui.allTools)}</p><h1>${escapeHtml(locale.ui.pageTitle)}</h1>
+      <p class="page-description">${escapeHtml(locale.ui.pageDescription)}</p></div>
+      <span class="tool-count">${catalog.length}</span>
+    </section>
+    <nav class="category-strip" aria-label="${escapeAttribute(locale.ui.categories)}">${categoryButtons}</nav>
+    <section class="tool-grid" id="tool-grid" aria-label="${escapeAttribute(locale.ui.allTools)}">${cards}</section>
+    <p class="empty-state" id="empty-state" hidden>${escapeHtml(locale.ui.noFile)}</p>`;
+  }
+
+  const toolCopy = locale.tools[slug];
+  return `<nav class="breadcrumbs"><a href="${escapeAttribute(`${basePath}${localeCode}/`)}">${escapeHtml(locale.ui.allTools)}</a><span>/</span><span>${escapeHtml(toolCopy.title)}</span></nav>
+    <section class="page-heading tool-page-heading">
+      <div><p class="eyebrow">${escapeHtml(locale.categories[catalog.find((item) => item.slug === slug).category])}</p>
+      <h1>${escapeHtml(toolCopy.title)}</h1><p class="page-description">${escapeHtml(toolCopy.description)}</p></div>
+    </section>
+    <section id="tool-app" class="tool-workspace" aria-label="${escapeAttribute(toolCopy.title)}"></section>
+    <section class="tool-intro"><h2>${escapeHtml(locale.ui.aboutTool)}</h2><p>${escapeHtml(toolCopy.intro)}</p></section>`;
+}
+
+function renderCategoryLinks(localeCode, currentSlug) {
+  const locale = locales[localeCode];
+  return categoryKeys.map((category) => {
+    const items = catalog.filter((tool) => tool.category === category);
+    return `<details class="category-group" ${items.some((item) => item.slug === currentSlug) ? "open" : ""}>
+      <summary><span>${escapeHtml(locale.categories[category])}</span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+      <div>${items.map((tool) => `<a class="${tool.slug === currentSlug ? "is-current" : ""}" href="${escapeAttribute(`${basePath}${localeCode}/${tool.slug}/`)}">
+        <i data-lucide="${escapeAttribute(tool.icon)}" aria-hidden="true"></i><span>${escapeHtml(locale.tools[tool.slug].title)}</span></a>`).join("")}</div>
+    </details>`;
+  }).join("");
+}
+
+function createSitemap() {
+  const pages = [null, ...catalog.map((tool) => tool.slug)];
+  const urls = [];
+  for (const slug of pages) {
+    const alternates = supportedLocales.map((localeCode) => {
+      const href = `${siteRoot}${localeCode}/${slug ? `${slug}/` : ""}`;
+      return `<xhtml:link rel="alternate" hreflang="${localeCode}" href="${escapeXml(href)}"/>`;
+    }).join("");
+    for (const localeCode of supportedLocales) {
+      const href = `${siteRoot}${localeCode}/${slug ? `${slug}/` : ""}`;
+      urls.push(`<url><loc>${escapeXml(href)}</loc>${alternates}</url>`);
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.map((url) => `  ${url}`).join("\n")}\n</urlset>\n`;
+}
+
+function createNotFound() {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${escapeAttribute(`${basePath}en/`)}"><title>Page not found | Buma Tools</title></head><body><p>Page not found. <a href="${escapeAttribute(`${basePath}en/`)}">Open Buma Tools</a>.</p></body></html>\n`;
+}
+
+function validateLocales() {
+  for (const code of supportedLocales) {
+    const locale = locales[code];
+    if (!locale) throw new Error(`Missing locale: ${code}`);
+    for (const key of requiredUi) {
+      if (typeof locale.ui[key] !== "string" || !locale.ui[key].trim()) {
+        throw new Error(`Missing UI translation "${key}" in ${code}`);
+      }
+    }
+    for (const category of categoryKeys) {
+      if (typeof locale.categories[category] !== "string" || !locale.categories[category].trim()) {
+        throw new Error(`Missing category "${category}" in ${code}`);
+      }
+    }
+    for (const tool of catalog) {
+      const copy = locale.tools[tool.slug];
+      if (!copy?.title?.trim() || !copy?.description?.trim() || !copy?.intro?.trim()) {
+        throw new Error(`Missing localized content for ${tool.slug} in ${code}`);
+      }
+    }
+  }
+}
+
+function normalizeBase(value) {
+  const trimmed = value.trim();
+  const leading = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  return leading.endsWith("/") ? leading : `${leading}/`;
+}
+
+function assertInside(parent, target) {
+  const relative = path.relative(path.resolve(parent), path.resolve(target));
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    if (path.resolve(parent) !== path.resolve(target)) throw new Error(`Refusing path outside project: ${target}`);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function escapeAttribute(value) {
+  return escapeHtml(value);
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}

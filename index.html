@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="@@LANG@@" dir="@@DIR@@">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8faf9">
+    <title>@@TITLE@@</title>
+    <meta name="description" content="@@DESCRIPTION@@">
+    <meta name="robots" content="index,follow">
+    <link rel="canonical" href="@@CANONICAL@@">
+    @@ALTERNATES@@
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Buma Tools">
+    <meta property="og:title" content="@@TITLE@@">
+    <meta property="og:description" content="@@DESCRIPTION@@">
+    <meta property="og:url" content="@@CANONICAL@@">
+    <meta property="og:image" content="@@OG_IMAGE@@">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="@@TITLE@@">
+    <meta name="twitter:description" content="@@DESCRIPTION@@">
+    <meta name="twitter:image" content="@@OG_IMAGE@@">
+    <link rel="icon" href="@@ASSET_BASE@@assets/favicon.svg" type="image/svg+xml">
+    <script>window.__BUMA_TOOLS__ = @@SITE_CONFIG@@;</script>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="@@HOME_HREF@@" aria-label="Buma Tools">
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span>Buma Tools</span>
+        </a>
+        <label class="search-control">
+          <i data-lucide="search" aria-hidden="true"></i>
+          <input id="tool-search" type="search" placeholder="@@SEARCH@@" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+        <label class="language-control">
+          <i data-lucide="globe-2" aria-hidden="true"></i>
+          <select id="language-select" aria-label="@@LANGUAGE@@"></select>
+        </label>
+      </header>
+      <div class="workspace">
+        <aside class="sidebar" aria-label="@@CATEGORIES@@">
+          <a class="nav-home @@HOME_ACTIVE@@" href="@@HOME_HREF@@">
+            <i data-lucide="layout-grid" aria-hidden="true"></i><span>@@ALL_TOOLS@@</span>
+          </a>
+          <div class="sidebar-label">@@CATEGORIES@@</div>
+          @@CATEGORY_LINKS@@
+          <div class="sidebar-foot">
+            <i data-lucide="shield-check" aria-hidden="true"></i>
+            <span>@@BROWSER_ONLY@@</span>
+          </div>
+        </aside>
+        <main class="main-content">
+          @@MAIN_CONTENT@@
+          <footer class="site-footer">
+            <span>Buma Tools</span>
+            <span>@@PRIVACY@@</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
