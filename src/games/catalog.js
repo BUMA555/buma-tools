@@ -1,5 +1,22 @@
 export const games = [
   {
+    slug: "stacklock",
+    module: "stacklock",
+    icon: "grid-2x2",
+    searchTerms: [
+      "tidebound treasures",
+      "tile match",
+      "triple tile",
+      "match 3 game",
+      "daily tile puzzle",
+      "layer puzzle",
+      "三消",
+      "叠层消除",
+      "每日消除",
+      "海岛寻宝"
+    ]
+  },
+  {
     slug: "crossfall",
     module: "collapse",
     icon: "sparkles",
@@ -29,21 +46,6 @@ export const games = [
       "旋转迷宫",
       "迷宮",
       "回転迷路"
-    ]
-  },
-  {
-    slug: "stacklock",
-    module: "stacklock",
-    icon: "grid-2x2",
-    searchTerms: [
-      "stacklock",
-      "tile match",
-      "triple tile",
-      "daily tile puzzle",
-      "layer puzzle",
-      "三消",
-      "叠层消除",
-      "每日消除"
     ]
   },
   {

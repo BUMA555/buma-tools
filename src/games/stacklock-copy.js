@@ -38,6 +38,149 @@ function buildCopy(code, row) {
   return Object.fromEntries(keys.map((key, index) => [key, values[index]]));
 }
 
+const gameplayKeys = [
+  "tapTile", "matchThree", "clearBoard", "undo", "hint", "hintUsed", "warning", "stars", "progress"
+];
+
+const followGlowCopy = {
+  en: "Follow the glow: tap a top treasure.",
+  "zh-CN": "跟着发光牌，点顶层宝物。",
+  "zh-TW": "跟著發光牌，點選頂層寶物。",
+  es: "Sigue el brillo y toca una ficha superior.",
+  "pt-BR": "Siga o brilho e toque uma peça do topo.",
+  fr: "Suivez la lueur et touchez une tuile visible.",
+  de: "Folge dem Leuchten und tippe auf eine sichtbare Kachel.",
+  ja: "光るタイルに従って、一番上をタップ。",
+  ko: "빛나는 타일을 따라 맨 위 타일을 누르세요.",
+  hi: "चमकती टाइल देखें और ऊपर की टाइल चुनें।",
+  ar: "اتبع اللمعان واضغط على قطعة ظاهرة.",
+  ur: "چمکتی ٹائل دیکھ کر اوپر والی ٹائل چنیں۔",
+  bn: "আলো জ্বলা টাইল দেখে ওপরের টাইলটি বেছে নিন।",
+  id: "Ikuti cahaya dan pilih ubin paling atas.",
+  it: "Segui il bagliore e tocca una tessera visibile.",
+  nl: "Volg de gloed en tik op een zichtbare tegel.",
+  pl: "Podążaj za blaskiem i wybierz widoczny kafelek.",
+  ru: "Следуйте за свечением и выберите верхнюю плитку.",
+  th: "แตะไทล์ด้านบนที่กำลังเรืองแสง",
+  tr: "Parlayan taşı izle ve en üstteki taşa dokun.",
+  uk: "Слідуйте за сяйвом і виберіть верхню плитку.",
+  vi: "Theo ánh sáng và chọn ô ở trên cùng."
+};
+
+const gameplayRows = {
+  en: `Pick a top treasure|Match 3 alike|Clear the island|Undo one pick|Hint|Tap the glowing treasure.|Almost full! Match a trio or undo your last pick.|Stars|Island journey`,
+  "zh-CN": `点一枚顶层宝物|三枚相同即可消除|清空整座海岛|撤回一步|提示|点亮的宝物就是提示。|托盘快满了！凑成三消，或撤回上一步。|星星|海岛旅程`,
+  "zh-TW": `點選頂層寶物|三枚相同即可消除|清空整座海島|復原一步|提示|發光的寶物就是提示。|托盤快滿了！湊成三消，或復原上一步。|星星|海島旅程`,
+  es: `Elige un tesoro superior|Junta 3 iguales|Limpia la isla|Deshaz una selección|Pista|Toca el tesoro iluminado.|¡Casi llena! Forma un trío o deshaz tu último toque.|Estrellas|Ruta isleña`,
+  "pt-BR": `Escolha um tesouro do topo|Junte 3 iguais|Limpe a ilha|Desfaça uma escolha|Dica|Toque no tesouro iluminado.|Quase cheia! Forme um trio ou desfaça a última escolha.|Estrelas|Jornada pelas ilhas`,
+  fr: `Choisissez un trésor visible|Associez-en 3 identiques|Videz l’île|Annuler un choix|Indice|Touchez le trésor lumineux.|Presque plein ! Formez un trio ou annulez votre dernier choix.|Étoiles|Voyage des îles`,
+  de: `Wähle einen sichtbaren Schatz|Drei gleiche verbinden|Räume die Insel leer|Zug rückgängig|Tipp|Tippe auf den leuchtenden Schatz.|Fast voll! Bilde ein Trio oder mache deinen letzten Zug rückgängig.|Sterne|Inselreise`,
+  ja: `一番上のお宝を選ぶ|同じ絵柄を3つそろえる|島のお宝を全部集める|1手戻す|ヒント|光るお宝をタップ。|もうすぐ満杯！3つそろえるか、直前の手を戻そう。|星|島めぐり`,
+  ko: `맨 위 보물 고르기|같은 보물 3개 맞추기|섬의 보물 모두 모으기|한 수 되돌리기|힌트|빛나는 보물을 누르세요.|곧 가득 차요! 세 개를 맞추거나 직전 선택을 되돌리세요.|별|섬 여행`,
+  hi: `ऊपर का खज़ाना चुनें|एक जैसे 3 मिलाएँ|द्वीप खाली करें|एक चाल वापस लें|संकेत|चमकते खज़ाने को चुनें।|ट्रे भरने वाली है! तीन मिलाएँ या पिछली चाल वापस लें।|सितारे|द्वीप यात्रा`,
+  ar: `اختر كنزاً ظاهراً|طابق 3 متشابهة|أفرغ الجزيرة|تراجع عن اختيار|تلميح|اضغط على الكنز المتوهج.|الصينية قاربت الامتلاء! طابق ثلاثة أو تراجع عن اختيارك الأخير.|نجوم|رحلة الجزر`,
+  ur: `اوپر کا خزانہ چنیں|ایک جیسی 3 ملائیں|جزیرہ صاف کریں|ایک چال واپس لیں|اشارہ|چمکتے خزانے کو چنیں۔|ٹرے بھرنے والی ہے! تین ملائیں یا پچھلی چال واپس لیں۔|ستارے|جزیرے کا سفر`,
+  bn: `উপরের ধন বেছে নিন|একই ৩টি মেলান|দ্বীপ খালি করুন|এক চাল ফিরিয়ে নিন|ইঙ্গিত|জ্বলজ্বলে ধনে চাপ দিন।|ট্রে প্রায় ভরে গেছে! তিনটি মেলান বা শেষ চাল ফিরিয়ে নিন।|তারা|দ্বীপযাত্রা`,
+  id: `Pilih harta paling atas|Cocokkan 3 yang sama|Kosongkan pulau|Batalkan satu pilihan|Petunjuk|Ketuk harta yang menyala.|Hampir penuh! Cocokkan tiga atau batalkan pilihan terakhir.|Bintang|Jelajah pulau`,
+  it: `Scegli un tesoro visibile|Abbina 3 tessere uguali|Svuota l’isola|Annulla una scelta|Suggerimento|Tocca il tesoro luminoso.|Quasi pieno! Forma un trio o annulla l’ultima scelta.|Stelle|Viaggio tra le isole`,
+  nl: `Kies een zichtbare schat|Combineer 3 dezelfde|Maak het eiland leeg|Zet één zet terug|Hint|Tik op de oplichtende schat.|Bijna vol! Maak een trio of zet je laatste zet terug.|Sterren|Eilandreis`,
+  pl: `Wybierz widoczny skarb|Połącz 3 takie same|Oczyść wyspę|Cofnij jeden ruch|Podpowiedź|Kliknij podświetlony skarb.|Prawie pełno! Ułóż trójkę lub cofnij ostatni ruch.|Gwiazdki|Podróż po wyspach`,
+  ru: `Выберите верхнее сокровище|Соберите 3 одинаковых|Очистите остров|Отменить ход|Подсказка|Нажмите на подсвеченное сокровище.|Лоток почти полон! Соберите тройку или отмените последний ход.|Звёзды|Путешествие по островам`,
+  th: `เลือกสมบัติชิ้นบนสุด|จับคู่ของเหมือนกัน 3 ชิ้น|เก็บของให้หมดเกาะ|ย้อนกลับหนึ่งครั้ง|คำใบ้|แตะสมบัติที่เรืองแสง|ถาดใกล้เต็มแล้ว! จับคู่สามชิ้นหรือย้อนกลับการเลือกก่อนหน้า|ดาว|เดินทางข้ามเกาะ`,
+  tr: `Üstteki hazineyi seç|Aynı 3 taneyi eşleştir|Adayı temizle|Bir hamleyi geri al|İpucu|Parlayan hazineye dokun.|Tepsi dolmak üzere! Üçlü eşleştir veya son hamleni geri al.|Yıldız|Ada yolculuğu`,
+  uk: `Виберіть верхній скарб|Зберіть 3 однакові|Очистіть острів|Скасувати хід|Підказка|Натисніть на підсвічений скарб.|Лоток майже повний! Зберіть трійку або скасуйте останній хід.|Зірки|Подорож островами`,
+  vi: `Chọn kho báu trên cùng|Ghép 3 món giống nhau|Dọn sạch hòn đảo|Hoàn tác một lượt|Gợi ý|Chạm vào kho báu đang phát sáng.|Khay sắp đầy! Ghép bộ ba hoặc hoàn tác lượt vừa rồi.|Sao|Hành trình qua đảo`
+};
+
+const starGoals = {
+  en: "★★★: basket ≤3 · ★★: ≤5",
+  "zh-CN": "三星：托盘≤3格 · 二星：≤5格",
+  "zh-TW": "三星：托盤≤3格 · 二星：≤5格",
+  es: "★★★: bandeja ≤3 · ★★: ≤5",
+  "pt-BR": "★★★: bandeja ≤3 · ★★: ≤5",
+  fr: "★★★ : plateau ≤3 · ★★ : ≤5",
+  de: "★★★: Ablage ≤3 · ★★: ≤5",
+  ja: "★★★：トレイ3枚以下 · ★★：5枚以下",
+  ko: "★★★: 트레이 3칸 이하 · ★★: 5칸 이하",
+  hi: "★★★: ट्रे ≤3 · ★★: ≤5",
+  ar: "★★★: الصينية ≤3 · ★★: ≤5",
+  ur: "★★★: ٹرے ≤3 · ★★: ≤5",
+  bn: "★★★: ট্রে ≤৩ · ★★: ≤৫",
+  id: "★★★: baki ≤3 · ★★: ≤5",
+  it: "★★★: vassoio ≤3 · ★★: ≤5",
+  nl: "★★★: vak ≤3 · ★★: ≤5",
+  pl: "★★★: tacka ≤3 · ★★: ≤5",
+  ru: "★★★: лоток ≤3 · ★★: ≤5",
+  th: "★★★: ถาดไม่เกิน 3 · ★★: ไม่เกิน 5",
+  tr: "★★★: tepsi ≤3 · ★★: ≤5",
+  uk: "★★★: таця ≤3 · ★★: ≤5",
+  vi: "★★★: khay ≤3 · ★★: ≤5"
+};
+
+const titles = {
+  en: "Tidebound Treasures: Tile Match",
+  "zh-CN": "潮汐宝藏：三消闯关",
+  "zh-TW": "潮汐寶藏：三消闖關",
+  es: "Tesoros de marea: combina fichas",
+  "pt-BR": "Tesouros da maré: combine peças",
+  fr: "Trésors des marées : jeu de tuiles",
+  de: "Gezeitenschätze: Kachelspiel",
+  ja: "潮の宝探し：タイルマッチ",
+  ko: "바다 보물 타일 매치",
+  hi: "ज्वारीय खज़ाना: टाइल मिलान",
+  ar: "كنوز المد والجزر: مطابقة البلاط",
+  ur: "مدوجزر کے خزانے: ٹائل میچ",
+  bn: "জোয়ারের ধন: টাইল মিল",
+  id: "Harta Pasang: Cocokkan Ubin",
+  it: "Tesori di marea: abbina le tessere",
+  nl: "Getijdenschatten: tegelmatch",
+  pl: "Skarby przypływu: dopasuj kafelki",
+  ru: "Сокровища прилива: собери плитки",
+  th: "ขุมทรัพย์คลื่นทะเล: จับคู่ไทล์",
+  tr: "Gelgit Hazineleri: Taş Eşleştirme",
+  uk: "Скарби припливу: збери плитки",
+  vi: "Kho báu thủy triều: Ghép ô"
+};
+
+const descriptions = {
+  en: "Clear 12 island stages by uncovering layered treasures and matching triplets before your seven-slot basket fills. Challenge the same daily puzzle as everyone else.",
+  "zh-CN": "沿海岛地图逐关闯关，揭开叠层宝物，凑齐三枚相同宝物消除；七格托盘装满前清空牌面。也可挑战每日同题。",
+  "zh-TW": "沿著海島地圖逐關闖關，揭開疊層寶物，湊齊三枚相同寶物消除；七格托盤裝滿前清空牌面。也可挑戰每日同題。",
+  es: "Supera 12 islas: descubre tesoros apilados y reúne tríos antes de llenar la bandeja de siete espacios. También puedes jugar el reto diario compartido.",
+  "pt-BR": "Vença 12 ilhas: revele tesouros empilhados e forme trios antes de encher a bandeja de sete espaços. Jogue também o desafio diário compartilhado.",
+  fr: "Terminez 12 îles : révélez les trésors superposés et formez des trios avant de remplir le plateau à sept cases. Jouez aussi au défi commun du jour.",
+  de: "Meistere 12 Inseln: Decke Schätze auf und bilde Dreiergruppen, bevor die Ablage mit sieben Plätzen voll ist. Spiele auch das gemeinsame Tagesrätsel.",
+  ja: "12の島を攻略しよう。重なったお宝をめくり、7枠のトレイが埋まる前に同じ絵柄を3つそろえて消そう。全員共通の日替わり問題も遊べます。",
+  ko: "12개 섬을 차례로 공략하세요. 겹친 보물을 열고 7칸 트레이가 차기 전에 같은 보물 세 개를 맞추세요. 모두가 함께 푸는 오늘의 퍼즐도 있어요.",
+  hi: "12 द्वीप पार करें: परतों में छिपे खज़ाने खोलें और सात खाने वाली ट्रे भरने से पहले तीन समान चीज़ें मिलाएँ। आज की साझा पहेली भी खेलें।",
+  ar: "اجتز 12 جزيرة: اكشف الكنوز المتراكبة وطابق ثلاث قطع متشابهة قبل امتلاء الصينية ذات الخانات السبع. والعب تحدي اليوم المشترك أيضاً.",
+  ur: "12 جزیروں کے مراحل مکمل کریں: تہہ در تہہ خزانے کھولیں اور سات خانوں والی ٹرے بھرنے سے پہلے ایک جیسی تین چیزیں ملائیں۔ آج کا مشترکہ چیلنج بھی کھیلیں۔",
+  bn: "১২টি দ্বীপের ধাপ পার করুন: স্তরে লুকানো ধন খুলুন এবং সাত ঘরের ট্রে ভরার আগে একই তিনটি মেলান। আজকের সবার জন্য একই ধাঁধাও খেলুন।",
+  id: "Taklukkan 12 pulau: buka harta bertumpuk dan cocokkan tiga yang sama sebelum baki tujuh slot penuh. Mainkan juga puzzle harian bersama.",
+  it: "Completa 12 isole: scopri i tesori sovrapposti e abbina tre tessere uguali prima di riempire il vassoio da sette spazi. Gioca anche la sfida comune del giorno.",
+  nl: "Voltooi 12 eilanden: onthul gestapelde schatten en combineer drie dezelfde voordat het vak met zeven plekken vol is. Speel ook de gezamenlijke dagpuzzel.",
+  pl: "Oczyść 12 wysp: odkrywaj ułożone warstwami skarby i łącz trójki, zanim zapełni się tacka z siedmioma polami. Zagraj też we wspólne wyzwanie dnia.",
+  ru: "Пройдите 12 островов: открывайте сокровища слоями и собирайте тройки, пока не заполнился лоток на семь ячеек. Играйте и в общее задание дня.",
+  th: "พิชิต 12 เกาะ เปิดสมบัติที่ซ้อนกันและจับคู่สามชิ้นก่อนถาดเจ็ดช่องจะเต็ม พร้อมเล่นโจทย์ประจำวันเดียวกันกับทุกคน",
+  tr: "12 adayı tamamla: katmanlı hazineleri aç ve yedi yuvalı tepsi dolmadan üç eş parçayı eşleştir. Herkesle aynı günlük bulmacayı da oyna.",
+  uk: "Пройдіть 12 островів: відкривайте скарби шарами й збирайте трійки, поки не заповнилася таця на сім комірок. Грайте також у спільне завдання дня.",
+  vi: "Vượt qua 12 hòn đảo: mở kho báu xếp lớp và ghép ba món giống nhau trước khi khay bảy ô đầy. Bạn cũng có thể chơi câu đố chung mỗi ngày."
+};
+
 export const stacklockCopy = Object.fromEntries(
-  supportedLocales.map((code) => [code, buildCopy(code, rows[code])])
+  supportedLocales.map((code) => {
+    const copy = buildCopy(code, rows[code]);
+    const gameplay = gameplayRows[code].split("|");
+    if (gameplay.length !== gameplayKeys.length) {
+      throw new Error(`${code}: expected ${gameplayKeys.length} gameplay strings, received ${gameplay.length}`);
+    }
+    return [code, {
+      ...copy,
+      title: titles[code],
+      description: descriptions[code],
+      starGoal: starGoals[code],
+      followGlow: followGlowCopy[code],
+      ...Object.fromEntries(gameplayKeys.map((key, index) => [key, gameplay[index]]))
+    }];
+  })
 );

@@ -27,9 +27,11 @@ def main():
 
         open_page(desktop, "zh-CN/games/")
         assert desktop.locator("h1").is_visible()
+        desktop.locator(".game-directory-card .tool-icon svg").first.wait_for(state="attached")
         assert desktop.locator(".game-directory-card").count() == 6
-        assert "crossfall" in desktop.locator(".game-directory-card").first.get_attribute("href")
+        assert "stacklock" in desktop.locator(".game-directory-card").first.get_attribute("href")
         assert desktop.locator(".game-featured").count() == 1
+        assert "stacklock" in desktop.locator(".game-featured").get_attribute("href")
         desktop.screenshot(path="dist/qa-games-directory.png", full_page=True)
         desktop.locator("#tool-search").fill("2048")
         assert desktop.locator(".game-directory-card:visible").count() == 1
@@ -186,6 +188,7 @@ def main():
             desktop.locator(f'#game-board [data-cell-index="{cell_index}"]').click()
         assert "超过步数目标" in desktop.locator("#game-status").inner_text()
 
+        desktop.evaluate("localStorage.removeItem('buma-play:reef-quest:progress')")
         open_page(desktop, "zh-CN/games/stacklock/")
         assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
             "/zh-CN/games/stacklock/"
@@ -194,23 +197,110 @@ def main():
         stack_board = desktop.locator("#game-board")
         assert stack_board.locator(".unlock-stack:not(:disabled)").count() == 3
         assert desktop.locator("#unlock-tray > span").count() == 7
+        assert desktop.locator("[data-mode='campaign']").get_attribute("aria-pressed") == "true"
+        assert desktop.locator(".reef-instruction-step").count() == 3
+        assert "跟着发光牌" in desktop.locator(".reef-instruction-step").first.inner_text()
+        assert "三枚相同" in desktop.locator(".reef-rule").inner_text()
+        assert "三星" in desktop.locator(".reef-star-goal").inner_text()
+        assert stack_board.locator(".reef-tile.is-guided").count() == 3
+        assert stack_board.locator(".reef-treasure-icon").count() == 3
+        assert stack_board.locator(".reef-layer").count() == 6
         assert "2048" not in desktop.locator("#game-status").inner_text()
         assert desktop.locator(".game-hint").inner_text().strip()
-        initial_stack = [
-            (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
-            for tile in stack_board.locator(".unlock-stack").all()
-        ]
+
+        for lane in range(3):
+            stack_board.locator(f'[data-stack="{lane}"][data-kind="0"]').click()
+        assert desktop.locator("#reef-match-pop .reef-match-icons .reef-treasure-icon").count() == 3
+        for kind in ["1", "2"]:
+            for lane in range(3):
+                stack_board.locator(f'[data-stack="{lane}"][data-kind="{kind}"]').click()
+        assert desktop.locator("#game-status").get_attribute("data-state") == "success"
+        assert desktop.locator("#game-stars").inner_text() == "3"
+        assert desktop.locator("#reef-clear-reward").is_visible()
+        assert "★★★" in desktop.locator("#reef-clear-stars").inner_text()
+        assert desktop.locator('[data-game-action="next"]').is_visible()
+        saved_progress = desktop.evaluate(
+            "JSON.parse(localStorage.getItem('buma-play:reef-quest:progress'))"
+        )
+        assert saved_progress["unlocked"] == 2
+        assert saved_progress["stars"][0] == 3
+        desktop.locator('[data-game-action="next"]').click()
+        assert desktop.locator("#unlock-stage").inner_text().endswith("2/12")
+        assert desktop.locator(".reef-map-stop").count() == 12
+        assert desktop.locator(".reef-map-stop:disabled").count() == 10
+        desktop.locator('[data-game-action="hint"]').click()
+        assert stack_board.locator(".reef-tile.is-hinted").count() == 1
+        stack_board.locator(".reef-tile:not(:disabled)").first.click()
+        assert desktop.locator("#unlock-tray-count").inner_text() != "0/7"
+        desktop.locator('[data-game-action="undo"]').click()
+        assert desktop.locator("#unlock-tray-count").inner_text() == "0/7"
+        assert stack_board.locator(".reef-tile.is-guided").count() > 0
+
+        for _ in range(20):
+            if desktop.locator("#game-status").get_attribute("data-state") == "success":
+                break
+            stack_board.locator(".reef-tile.is-guided:not(:disabled)").first.click()
+        assert desktop.locator("#game-status").get_attribute("data-state") == "success"
+        assert desktop.locator("#game-stars").inner_text() == "6"
+        desktop.locator('[data-game-action="next"]').click()
+        assert desktop.locator("#unlock-stage").inner_text().endswith("3/12")
+        assert stack_board.locator(".reef-tile.is-guided").count() > 0
+        for _ in range(20):
+            if desktop.locator("#game-status").get_attribute("data-state") == "success":
+                break
+            stack_board.locator(".reef-tile.is-guided:not(:disabled)").first.click()
+        assert desktop.locator("#game-status").get_attribute("data-state") == "success"
+        assert desktop.locator("#game-stars").inner_text() == "9"
+
+        desktop.evaluate(
+            """() => localStorage.setItem(
+              'buma-play:reef-quest:progress',
+              JSON.stringify({ unlocked: 8, current: 7, stars: [1, 2, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0] })
+            )"""
+        )
+        desktop.locator('[data-level-index="0"]').click()
+        for kind in ["0", "1", "2"]:
+            for lane in range(3):
+                stack_board.locator(f'[data-stack="{lane}"][data-kind="{kind}"]').click()
+        merged_progress = desktop.evaluate(
+            "JSON.parse(localStorage.getItem('buma-play:reef-quest:progress'))"
+        )
+        assert merged_progress["unlocked"] == 8
+        assert merged_progress["current"] == 7
+        assert merged_progress["stars"][:5] == [3, 3, 3, 1, 2]
+
+        desktop.evaluate("localStorage.removeItem('buma-play:reef-quest:progress')")
+        open_page(desktop, "zh-CN/games/stacklock/")
+        desktop.evaluate(
+            """() => {
+              window.__stacklockCardText = [];
+              const prototype = CanvasRenderingContext2D.prototype;
+              const fillText = prototype.fillText;
+              prototype.fillText = function(text, ...args) {
+                window.__stacklockCardText.push(String(text));
+                return fillText.call(this, text, ...args);
+              };
+            }"""
+        )
         with desktop.expect_download() as card_download:
             desktop.locator('[data-game-action="save-card"]').click()
         card = card_download.value
-        assert card.suggested_filename.startswith("stacklock-")
+        assert card.suggested_filename.startswith("tidebound-treasures-")
+        assert "潮汐宝藏：三消闯关" in desktop.evaluate("window.__stacklockCardText")
         card.save_as("dist/qa-stacklock-share.png")
         desktop.locator('[data-mode="campaign"]').click()
         assert desktop.locator('[data-mode="campaign"]').get_attribute("aria-pressed") == "true"
         assert desktop.locator("#unlock-tray-count").inner_text() == "0/7"
         desktop.locator('[data-mode="daily"]').click()
+        daily_initial_stack = [
+            (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
+            for tile in stack_board.locator(".unlock-stack").all()
+        ]
         stack_board.locator(".unlock-stack:not(:disabled)").first.click()
         assert desktop.locator("#unlock-tray-count").inner_text() == "1/7"
+        desktop.locator('[data-game-action="undo"]').click()
+        assert desktop.locator("#unlock-tray-count").inner_text() == "0/7"
+        stack_board.locator(".unlock-stack:not(:disabled)").first.click()
         desktop.locator('[data-game-action="share"]').click()
         desktop.wait_for_function("window.__lastShare !== undefined")
         share_payload = desktop.evaluate("window.__lastShare")
@@ -221,7 +311,15 @@ def main():
             (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
             for tile in desktop.locator("#game-board .unlock-stack").all()
         ]
-        assert replayed_stack == initial_stack
+        assert replayed_stack == daily_initial_stack
+        legacy_challenge_url = share_payload["url"].rsplit(".", 1)[0]
+        desktop.goto(legacy_challenge_url, wait_until="domcontentloaded")
+        desktop.locator("#game-board").wait_for(state="visible")
+        legacy_stack = [
+            (tile.get_attribute("data-stack"), tile.get_attribute("data-kind"))
+            for tile in desktop.locator("#game-board .unlock-stack").all()
+        ]
+        assert legacy_stack == daily_initial_stack
         desktop.screenshot(path="dist/qa-stacklock-desktop.png", full_page=True)
 
         open_page(desktop, "zh-CN/games/2048-number-merge/")
@@ -316,8 +414,11 @@ def main():
         stack_board = mobile.locator("#game-board")
         assert stack_board.is_visible()
         assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        tray_bounds = mobile.locator(".reef-basket-slot").first.bounding_box()
+        assert tray_bounds["y"] + tray_bounds["height"] <= 844
         stack_board.locator(".unlock-stack:not(:disabled)").first.tap()
         assert mobile.locator("#unlock-tray-count").inner_text() == "1/7"
+        assert stack_board.locator(".reef-treasure-icon").count() > 0
         mobile.screenshot(path="dist/qa-stacklock-mobile.png", full_page=True)
 
         open_page(mobile, "en/games/rotating-maze/")

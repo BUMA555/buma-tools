@@ -211,7 +211,7 @@ function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
         : game.module === "turngate"
           ? turngateCopy[localeCode]
           : gameLocale.games[game.module];
-      const featured = game.module === "collapse";
+      const featured = game.module === "stacklock";
       return `<a class="tool-card game-directory-card${featured ? " game-featured" : ""}" data-game-card="true" data-slug="${escapeAttribute(game.slug)}" href="${escapeAttribute(`${basePath}${localeCode}/games/${game.slug}/`)}">
         <span class="tool-icon"><i data-lucide="${escapeAttribute(game.icon)}" aria-hidden="true"></i></span>
         <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
@@ -354,6 +354,14 @@ function validateLocales() {
           : gameLocale.games[game.module];
       if (!copy?.title?.trim() || !copy?.description?.trim()) {
         throw new Error(`Missing localized content for game ${game.module} in ${code}`);
+      }
+      if (game.module === "stacklock" &&
+          ["tapTile", "followGlow", "matchThree", "clearBoard", "undo", "hint", "hintUsed", "warning", "stars", "progress"]
+            .some((key) => !copy[key]?.trim())) {
+        throw new Error(`Missing localized gameplay instruction for Stacklock in ${code}`);
+      }
+      if (game.module === "stacklock" && !copy.starGoal?.trim()) {
+        throw new Error(`Missing localized star goal for Stacklock in ${code}`);
       }
     }
   }
