@@ -1,5 +1,21 @@
 export const games = [
   {
+    slug: "crossfall",
+    module: "collapse",
+    icon: "sparkles",
+    searchTerms: [
+      "crossfall",
+      "collapse puzzle",
+      "daily chain puzzle",
+      "sliding match game",
+      "chain reaction game",
+      "坍缩消除",
+      "交错坍缩",
+      "每日连锁",
+      "連鎖パズル"
+    ]
+  },
+  {
     slug: "rotating-maze",
     module: "turngate",
     icon: "map",

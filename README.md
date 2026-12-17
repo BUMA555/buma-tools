@@ -18,6 +18,7 @@ Every route is statically generated in 22 languages for crawlable titles, descri
 
 ## Games
 
+- Crossfall (交错坍缩): a daily chain puzzle where each directional move shifts the board, collapses matching runs, leaves gaps, and introduces one new shape from the far edge; later stages add blockers and tighter move targets
 - Turngate (旋门迷阵): a daily rotating-gate maze with a short tutorial, an escalating campaign, deterministic challenge links, and downloadable result cards
 - Stacklock: layered triple-tile match
 - Number Shift (2048-style puzzle)

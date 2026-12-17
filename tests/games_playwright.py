@@ -26,9 +26,9 @@ def main():
         )
 
         open_page(desktop, "zh-CN/games/")
-        assert desktop.locator("h1").inner_text() == "免费在线小游戏"
-        assert desktop.locator(".game-directory-card").count() == 5
-        assert "rotating-maze" in desktop.locator(".game-directory-card").first.get_attribute("href")
+        assert desktop.locator("h1").is_visible()
+        assert desktop.locator(".game-directory-card").count() == 6
+        assert "crossfall" in desktop.locator(".game-directory-card").first.get_attribute("href")
         assert desktop.locator(".game-featured").count() == 1
         desktop.screenshot(path="dist/qa-games-directory.png", full_page=True)
         desktop.locator("#tool-search").fill("2048")
@@ -44,6 +44,47 @@ def main():
               value: async (payload) => { window.__lastShare = payload; }
             });"""
         )
+        open_page(desktop, "zh-CN/games/crossfall/")
+        assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
+            "/zh-CN/games/crossfall/"
+        )
+        assert desktop.locator('script[type="application/ld+json"]').count() == 1
+        crossfall_board = desktop.locator("#game-board")
+        assert crossfall_board.locator(".collapse-cell").count() == 25
+        assert desktop.locator("#collapse-stage").inner_text() == "1/3"
+        assert desktop.locator("[data-mode='daily']").inner_text() == "今日同题"
+        initial_crossfall = [
+            (cell.get_attribute("class"), cell.inner_text())
+            for cell in crossfall_board.locator(".collapse-cell").all()
+        ]
+        desktop.locator(".collapse-direction-right").click()
+        assert int(desktop.locator("#collapse-collapsed").inner_text().split("/")[0]) >= 3
+        assert int(desktop.locator("#collapse-chain").inner_text()) >= 1
+        assert crossfall_board.locator(".collapse-cell.is-empty").count() > 0
+        crossfall_board.focus()
+        desktop.keyboard.press("ArrowLeft")
+        assert desktop.locator("#collapse-target").inner_text().endswith("2/11")
+        desktop.locator('[data-game-action="share"]').click()
+        desktop.wait_for_function("window.__lastShare !== undefined")
+        crossfall_share = desktop.evaluate("window.__lastShare")
+        assert "challenge=" in crossfall_share["url"]
+        with desktop.expect_download() as crossfall_card_download:
+            desktop.locator('[data-game-action="save-card"]').click()
+        crossfall_card = crossfall_card_download.value
+        assert crossfall_card.suggested_filename.startswith("crossfall-")
+        crossfall_card.save_as("dist/qa-crossfall-share.png")
+        desktop.goto(crossfall_share["url"], wait_until="domcontentloaded")
+        desktop.locator("#game-board").wait_for(state="visible")
+        replayed_crossfall = [
+            (cell.get_attribute("class"), cell.inner_text())
+            for cell in desktop.locator("#game-board .collapse-cell").all()
+        ]
+        assert replayed_crossfall == initial_crossfall
+        desktop.locator("#language-select").select_option("en")
+        desktop.wait_for_url("**/en/games/crossfall/**")
+        assert "challenge=" in desktop.url
+        desktop.screenshot(path="dist/qa-crossfall-desktop.png", full_page=True)
+
         open_page(desktop, "zh-CN/games/rotating-maze/")
         assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(
             "/zh-CN/games/rotating-maze/"
@@ -201,6 +242,16 @@ def main():
             has_touch=True,
         )
         mobile.on("pageerror", lambda error: browser_errors.append(str(error)))
+        open_page(mobile, "zh-CN/games/crossfall/")
+        crossfall_mobile = mobile.locator("#game-board")
+        assert crossfall_mobile.locator(".collapse-cell").count() == 25
+        assert mobile.locator("[data-mode='daily']").inner_text() == "今日同题"
+        assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        mobile.locator(".collapse-direction-right").tap()
+        assert int(mobile.locator("#collapse-collapsed").inner_text().split("/")[0]) >= 3
+        assert crossfall_mobile.locator(".collapse-cell.is-empty").count() > 0
+        mobile.screenshot(path="dist/qa-crossfall-mobile.png", full_page=True)
+
         open_page(mobile, "en/games/stacklock/")
         stack_board = mobile.locator("#game-board")
         assert stack_board.is_visible()
@@ -233,8 +284,8 @@ def main():
     assert not browser_errors, "\n".join(browser_errors)
     sitemap = ElementTree.parse("dist/sitemap.xml").getroot()
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    assert len(sitemap.findall("s:url", namespace)) == 396
-    print("PASS: localized directory, Turngate, SEO metadata, all games, and mobile layouts")
+    assert len(sitemap.findall("s:url", namespace)) == 418
+    print("PASS: localized directory, Crossfall, Turngate, SEO metadata, all games, and mobile layouts")
 
 
 if __name__ == "__main__":

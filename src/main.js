@@ -42,6 +42,7 @@ import { games } from "./games/catalog.js";
 import { gameCopy } from "./game-copy.js";
 import { stacklockCopy } from "./games/stacklock-copy.js";
 import { turngateCopy } from "./games/turngate-copy.js";
+import { collapseCopy } from "./games/collapse-copy.js";
 import { locales, supportedLocales } from "./locales.js";
 
 const site = window.__BUMA_TOOLS__ ?? {
@@ -115,7 +116,9 @@ function setupLanguagePicker() {
         : toolSlug
           ? `${toolSlug}/`
           : "";
-    window.location.href = `${site.basePath}${select.value}/${suffix}`;
+    const query = window.location.search;
+    const hash = window.location.hash;
+    window.location.href = `${site.basePath}${select.value}/${suffix}${query}${hash}`;
   });
 }
 
@@ -193,6 +196,7 @@ async function setupGame() {
   if (!gameSlug) return;
   const root = document.querySelector("#game-app");
   const loaders = {
+    crossfall: () => import("./games/collapse.js"),
     "rotating-maze": () => import("./games/turngate.js"),
     stacklock: () => import("./games/stacklock.js"),
     "2048-number-merge": () => import("./games/number-merge.js"),
@@ -208,6 +212,7 @@ async function setupGame() {
     const game = await load();
     const ui = {
       ...gameCopy[localeCode].ui,
+      ...(gameSlug === "crossfall" ? collapseCopy[localeCode] : {}),
       ...(gameSlug === "stacklock" || gameSlug === "rotating-maze" ? stacklockCopy[localeCode] : {}),
       ...(gameSlug === "rotating-maze" ? turngateCopy[localeCode] : {}),
       download: locale.ui.download

@@ -7,6 +7,7 @@ import { games } from "../src/games/catalog.js";
 import { gameCopy } from "../src/game-copy.js";
 import { stacklockCopy } from "../src/games/stacklock-copy.js";
 import { turngateCopy } from "../src/games/turngate-copy.js";
+import { collapseCopy } from "../src/games/collapse-copy.js";
 import { locales, supportedLocales } from "../src/locales.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -72,6 +73,8 @@ for (const localeCode of supportedLocales) {
         ? stacklockCopy[code]
         : currentGame.module === "turngate"
           ? turngateCopy[code]
+          : currentGame.module === "collapse"
+            ? collapseCopy[code]
           : gameLocale.games[currentGame.module]
       : null;
     const route = currentGame
@@ -201,12 +204,14 @@ function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
   const gameLocale = gameCopy[localeCode];
   if (gamesIndex) {
     const cards = games.map((game) => {
-      const copy = game.module === "stacklock"
+      const copy = game.module === "collapse"
+        ? collapseCopy[localeCode]
+        : game.module === "stacklock"
         ? stacklockCopy[localeCode]
         : game.module === "turngate"
           ? turngateCopy[localeCode]
           : gameLocale.games[game.module];
-      const featured = game.module === "turngate";
+      const featured = game.module === "collapse";
       return `<a class="tool-card game-directory-card${featured ? " game-featured" : ""}" data-game-card="true" data-slug="${escapeAttribute(game.slug)}" href="${escapeAttribute(`${basePath}${localeCode}/games/${game.slug}/`)}">
         <span class="tool-icon"><i data-lucide="${escapeAttribute(game.icon)}" aria-hidden="true"></i></span>
         <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
@@ -224,7 +229,9 @@ function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
 
   if (gameSlug) {
     const game = games.find((item) => item.slug === gameSlug);
-    const copy = game.module === "stacklock"
+    const copy = game.module === "collapse"
+      ? collapseCopy[localeCode]
+      : game.module === "stacklock"
       ? stacklockCopy[localeCode]
       : game.module === "turngate"
         ? turngateCopy[localeCode]
@@ -338,7 +345,9 @@ function validateLocales() {
       throw new Error(`Missing localized game navigation copy in ${code}`);
     }
     for (const game of games) {
-      const copy = game.module === "stacklock"
+      const copy = game.module === "collapse"
+        ? collapseCopy[code]
+        : game.module === "stacklock"
         ? stacklockCopy[code]
         : game.module === "turngate"
           ? turngateCopy[code]
