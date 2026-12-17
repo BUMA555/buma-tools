@@ -271,7 +271,7 @@ export function mount(root, { ui = {}, language = "en" } = {}) {
   }
 
   async function shareChallenge() {
-    const target = won ? moves : Math.max(moves + 3, targetMoves ?? stage.moves);
+    const target = selectShareTarget(won, moves, targetMoves, stage.moves);
     const url = new URL(window.location.href);
     url.searchParams.set("challenge", `${seed.toString(36)}.${stageIndex.toString(36)}.${target.toString(36)}`);
     const resultLabel = mode === "daily" ? words.shareDaily : words.challenge;
@@ -303,7 +303,7 @@ export function mount(root, { ui = {}, language = "en" } = {}) {
   }
 
   async function saveShareCard() {
-    const target = won ? moves : Math.max(moves + 3, targetMoves ?? stage.moves);
+    const target = selectShareTarget(won, moves, targetMoves, stage.moves);
     const file = await buildShareFile(target);
     if (!file) return;
     const anchor = document.createElement("a");
@@ -320,6 +320,8 @@ export function mount(root, { ui = {}, language = "en" } = {}) {
       canvas.height = 630;
       const context = canvas.getContext("2d");
       if (!context) return resolve(null);
+      const rtl = ["ar", "ur"].includes(language);
+      const textX = rtl ? 1112 : 88;
       context.fillStyle = "#182c27";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.fillStyle = "#d7f0e2";
@@ -327,35 +329,37 @@ export function mount(root, { ui = {}, language = "en" } = {}) {
       context.fill();
       context.fillStyle = "#1f6d55";
       context.font = "800 26px system-ui, sans-serif";
-      context.fillText("CROSSFALL", 84, 100);
+      context.direction = rtl ? "rtl" : "ltr";
+      context.textAlign = rtl ? "right" : "left";
+      context.fillText("CROSSFALL", textX, 100);
       context.fillStyle = "#52685e";
       context.font = "500 18px system-ui, sans-serif";
-      context.fillText(mode === "daily" ? words.shareDaily : words.challenge, 84, 132);
+      context.fillText(mode === "daily" ? words.shareDaily : words.challenge, textX, 132);
       context.fillStyle = "#182c27";
       context.font = "800 42px system-ui, sans-serif";
-      context.fillText(`${words.stage} ${stageIndex + 1}/${STAGES.length}`, 84, 208);
+      context.fillText(`${words.stage} ${stageIndex + 1}/${STAGES.length}`, textX, 208);
       context.fillStyle = won ? "#1f6d55" : "#b45742";
       context.font = "800 29px system-ui, sans-serif";
-      context.fillText(`${collapsed}/${stage.target} ${words.collapsed}`, 84, 258);
+      context.fillText(`${collapsed}/${stage.target} ${words.collapsed}`, textX, 258);
       context.fillStyle = "#52685e";
       context.font = "600 20px system-ui, sans-serif";
-      context.fillText(`${words.moves}: ${moves}/${target} · ${words.chain}: ${bestChain}`, 84, 296);
-      drawShareBoard(context);
+      context.fillText(`${words.moves}: ${moves}/${target} · ${words.chain}: ${bestChain}`, textX, 296);
+      drawShareBoard(context, rtl);
       context.fillStyle = "#52685e";
       context.font = "500 17px system-ui, sans-serif";
-      context.fillText(history.map((entry) => SHARE_BLOCKS[Math.min(entry.chain, 4)]).join(" ") || SHARE_BLOCKS[0], 84, 490);
-      context.fillText(`${utcDate()}  ·  ${new URL(document.querySelector('link[rel="canonical"]')?.href ?? window.location.href).host}`, 84, 548);
+      context.fillText(history.map((entry) => SHARE_BLOCKS[Math.min(entry.chain, 4)]).join(" ") || SHARE_BLOCKS[0], textX, 490);
+      context.fillText(`${utcDate()}  ·  ${new URL(document.querySelector('link[rel="canonical"]')?.href ?? window.location.href).host}`, textX, 548);
       canvas.toBlob((blob) => {
         resolve(blob ? new File([blob], `crossfall-${seed.toString(36)}.png`, { type: "image/png" }) : null);
       }, "image/png");
     });
   }
 
-  function drawShareBoard(context) {
+  function drawShareBoard(context, rtl) {
     const cellSize = Math.min(42, 280 / stage.size);
     const gap = 4;
     const width = stage.size * cellSize + (stage.size - 1) * gap;
-    const left = 1080 - width;
+    const left = rtl ? 120 : 1080 - width;
     const top = 140;
     cells.forEach((value, index) => {
       const row = Math.floor(index / stage.size);
@@ -425,6 +429,11 @@ export function mount(root, { ui = {}, language = "en" } = {}) {
   function pick(value, fallback) {
     return typeof value === "string" && value.trim() ? value : fallback;
   }
+}
+
+export function selectShareTarget(won, moves, targetMoves, stageMoves) {
+  const limit = targetMoves ?? stageMoves;
+  return won && moves <= limit ? moves : limit;
 }
 
 export function generateStage(seed, stageIndex) {

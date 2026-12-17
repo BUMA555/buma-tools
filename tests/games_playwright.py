@@ -68,6 +68,10 @@ def main():
         desktop.wait_for_function("window.__lastShare !== undefined")
         crossfall_share = desktop.evaluate("window.__lastShare")
         assert "challenge=" in crossfall_share["url"]
+        assert desktop.evaluate(
+            "(url) => parseInt(new URL(url).searchParams.get('challenge').split('.')[2], 36)",
+            crossfall_share["url"],
+        ) == 11
         with desktop.expect_download() as crossfall_card_download:
             desktop.locator('[data-game-action="save-card"]').click()
         crossfall_card = crossfall_card_download.value
@@ -84,6 +88,62 @@ def main():
         desktop.wait_for_url("**/en/games/crossfall/**")
         assert "challenge=" in desktop.url
         desktop.screenshot(path="dist/qa-crossfall-desktop.png", full_page=True)
+
+        desktop.goto(f"{BASE_URL}/ar/games/crossfall/", wait_until="domcontentloaded")
+        arabic_board = desktop.locator("#game-board")
+        arabic_board.wait_for(state="visible")
+        assert desktop.locator("html").get_attribute("dir") == "rtl"
+        assert arabic_board.evaluate("(board) => getComputedStyle(board).direction") == "ltr"
+        arabic_cells = arabic_board.locator(".collapse-cell")
+        assert (
+            arabic_cells.nth(0).bounding_box()["x"]
+            < arabic_cells.nth(1).bounding_box()["x"]
+        )
+        desktop.evaluate(
+            """() => {
+              window.__crossfallCanvasCalls = [];
+              const prototype = CanvasRenderingContext2D.prototype;
+              const fillText = prototype.fillText;
+              const fillRect = prototype.fillRect;
+              prototype.fillText = function(text, x, y) {
+                window.__crossfallCanvasCalls.push({
+                  type: "text", text: String(text), x, y,
+                  direction: this.direction, align: this.textAlign
+                });
+                return fillText.call(this, text, x, y);
+              };
+              prototype.fillRect = function(x, y, width, height) {
+                window.__crossfallCanvasCalls.push({ type: "rect", x, y });
+                return fillRect.call(this, x, y, width, height);
+              };
+            }"""
+        )
+        desktop.locator('[data-game-action="share"]').click()
+        desktop.wait_for_function("window.__lastShare !== undefined")
+        arabic_share = desktop.evaluate("window.__lastShare")
+        assert desktop.evaluate(
+            "(url) => parseInt(new URL(url).searchParams.get('challenge').split('.')[2], 36)",
+            arabic_share["url"],
+        ) == 11
+        canvas_calls = desktop.evaluate("window.__crossfallCanvasCalls")
+        assert any(
+            call["type"] == "text"
+            and call["text"] == "CROSSFALL"
+            and call["x"] == 1112
+            and call["direction"] == "rtl"
+            and call["align"] == "right"
+            for call in canvas_calls
+        )
+        assert any(
+            call["type"] == "text"
+            and call["y"] == 296
+            and "/11" in call["text"]
+            for call in canvas_calls
+        )
+        assert any(
+            call["type"] == "rect" and call["x"] == 120 and call["y"] == 140
+            for call in canvas_calls
+        )
 
         open_page(desktop, "zh-CN/games/rotating-maze/")
         assert desktop.locator('link[rel="canonical"]').get_attribute("href").endswith(

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyMove, generateStage } from "../src/games/collapse.js";
+import { applyMove, generateStage, selectShareTarget } from "../src/games/collapse.js";
+
+test("Crossfall shares only tighten a challenge target after an on-time clear", () => {
+  assert.equal(selectShareTarget(false, 2, 11, 11), 11);
+  assert.equal(selectShareTarget(true, 12, 11, 11), 11);
+  assert.equal(selectShareTarget(true, 11, 11, 11), 11);
+  assert.equal(selectShareTarget(true, 7, null, 11), 7);
+});
 
 test("Crossfall stages are deterministic and keep their declared shape", () => {
   for (const seed of [0, 1, 42, 20261218, 4294967295]) {

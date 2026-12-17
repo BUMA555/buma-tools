@@ -525,6 +525,7 @@
   display: grid;
   width: min(100%, 470px);
   aspect-ratio: 1;
+  direction: ltr;
   grid-template-columns: repeat(var(--collapse-size, 5), minmax(0, 1fr));
   gap: clamp(4px, 1vw, 7px);
   margin-inline: auto;
