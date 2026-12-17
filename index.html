@@ -19,6 +19,7 @@
     <meta name="twitter:title" content="@@TITLE@@">
     <meta name="twitter:description" content="@@DESCRIPTION@@">
     <meta name="twitter:image" content="@@OG_IMAGE@@">
+    @@SCHEMA@@
     <link rel="icon" href="@@ASSET_BASE@@assets/favicon.svg" type="image/svg+xml">
     <script>window.__BUMA_TOOLS__ = @@SITE_CONFIG@@;</script>
     <script type="module" src="/src/main.js"></script>
@@ -30,7 +31,7 @@
           <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <span>Buma Tools</span>
         </a>
-        <label class="search-control">
+        <label class="search-control" @@SEARCH_HIDDEN@@>
           <i data-lucide="search" aria-hidden="true"></i>
           <input id="tool-search" type="search" placeholder="@@SEARCH@@" autocomplete="off">
           <kbd>/</kbd>
@@ -44,6 +45,9 @@
         <aside class="sidebar" aria-label="@@CATEGORIES@@">
           <a class="nav-home @@HOME_ACTIVE@@" href="@@HOME_HREF@@">
             <i data-lucide="layout-grid" aria-hidden="true"></i><span>@@ALL_TOOLS@@</span>
+          </a>
+          <a class="nav-games @@GAMES_ACTIVE@@" href="@@GAMES_HREF@@">
+            <i data-lucide="gamepad-2" aria-hidden="true"></i><span>@@GAMES_NAV@@</span>
           </a>
           <div class="sidebar-label">@@CATEGORIES@@</div>
           @@CATEGORY_LINKS@@

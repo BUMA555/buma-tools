@@ -194,6 +194,7 @@ kbd {
 }
 
 .nav-home,
+.nav-games,
 .category-group > summary,
 .category-group a {
   display: flex;
@@ -214,12 +215,14 @@ kbd {
 }
 
 .nav-home:hover,
+.nav-games:hover,
 .category-group a:hover {
   color: var(--green-dark);
   background: #e9f0eb;
 }
 
 .nav-home.is-active,
+.nav-games.is-active,
 .category-group a.is-current {
   color: var(--green-dark);
   background: #deeee7;
@@ -912,6 +915,12 @@ h1 {
   }
 
   .nav-home {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding-inline: 9px;
+  }
+
+  .nav-games {
     flex: 0 0 auto;
     min-height: 32px;
     padding-inline: 9px;

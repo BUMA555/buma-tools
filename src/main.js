@@ -1,5 +1,7 @@
 import "./styles.css";
+import "./games/games.css";
 import {
+  Bomb,
   createIcons,
   Search,
   Globe2,
@@ -30,17 +32,26 @@ import {
   Camera,
   Sparkles,
   RefreshCw,
-  FilePlus2
+  FilePlus2,
+  Gamepad2,
+  Grid2X2
 } from "lucide";
 import { catalog, categoryKeys } from "./catalog.js";
+import { games } from "./games/catalog.js";
+import { gameCopy } from "./game-copy.js";
 import { locales, supportedLocales } from "./locales.js";
 
-const site = window.__BUMA_TOOLS__ ?? { locale: "en", tool: null, basePath: "/" };
+const site = window.__BUMA_TOOLS__ ?? {
+  locale: "en", tool: null, game: null, gamesIndex: false, basePath: "/"
+};
 const localeCode = locales[site.locale] ? site.locale : "en";
 const locale = locales[localeCode];
 const ui = locale.ui;
 const toolSlug = site.tool;
+const gameSlug = site.game;
+const gamesIndex = Boolean(site.gamesIndex);
 const iconSet = {
+  Bomb,
   Search,
   Globe2,
   LayoutGrid,
@@ -70,7 +81,9 @@ const iconSet = {
   Camera,
   Sparkles,
   RefreshCw,
-  FilePlus2
+  FilePlus2,
+  Gamepad2,
+  Grid2X2
 };
 let activeCategory = "all";
 let activeSearch = "";
@@ -91,7 +104,13 @@ function setupLanguagePicker() {
     `<option value="${escapeAttr(code)}"${code === localeCode ? " selected" : ""}>${escapeHtml(locales[code].label)}</option>`
   ).join("");
   select.addEventListener("change", () => {
-    const suffix = toolSlug ? `${toolSlug}/` : "";
+    const suffix = gameSlug
+      ? `games/${gameSlug}/`
+      : gamesIndex
+        ? "games/"
+        : toolSlug
+          ? `${toolSlug}/`
+          : "";
     window.location.href = `${site.basePath}${select.value}/${suffix}`;
   });
 }
@@ -139,11 +158,14 @@ function setupCategoryFilters() {
 function filterCards() {
   const normalized = activeSearch.trim().toLocaleLowerCase(localeCode);
   let count = 0;
-  for (const card of document.querySelectorAll("[data-tool-card]")) {
-    const categoryMatch = activeCategory === "all" || card.dataset.category === activeCategory;
-    const textMatch = !normalized || card.textContent.toLocaleLowerCase(localeCode).includes(normalized) ||
-      (catalog.find((item) => item.slug === new URL(card.href).pathname.split("/").filter(Boolean).at(-1))
-        ?.searchTerms.some((term) => term.toLocaleLowerCase().includes(normalized)) ?? false);
+  for (const card of document.querySelectorAll("[data-tool-card], [data-game-card]")) {
+    const categoryMatch = !card.dataset.category || activeCategory === "all" || card.dataset.category === activeCategory;
+    const terms = card.dataset.gameCard === "true"
+      ? games.find((item) => item.slug === card.dataset.slug)?.searchTerms
+      : catalog.find((item) => item.slug === card.dataset.slug)?.searchTerms;
+    const textMatch = !normalized ||
+      card.textContent.toLocaleLowerCase(localeCode).includes(normalized) ||
+      (terms?.some((term) => term.toLocaleLowerCase(localeCode).includes(normalized)) ?? false);
     card.hidden = !(categoryMatch && textMatch);
     if (!card.hidden) count++;
   }
@@ -163,6 +185,27 @@ function setupTool() {
   paintIcons(root);
 }
 
+async function setupGame() {
+  if (!gameSlug) return;
+  const root = document.querySelector("#game-app");
+  const loaders = {
+    "2048-number-merge": () => import("./games/number-merge.js"),
+    minesweeper: () => import("./games/minesweeper.js"),
+    "snake-game": () => import("./games/snake-circuit.js")
+  };
+  const load = loaders[gameSlug];
+  if (!root || !load) {
+    if (root) root.textContent = ui.error;
+    return;
+  }
+  try {
+    const game = await load();
+    game.mount(root, { ui: gameCopy[localeCode].ui, language: localeCode });
+  } catch {
+    root.textContent = ui.error;
+  }
+}
+
 const toolRenderers = {
   "qr-code-generator": renderQr,
   "image-compressor": renderImageCompressor,
@@ -178,6 +221,7 @@ const toolRenderers = {
 };
 
 setupTool();
+setupGame();
 
 function renderQr(root) {
   root.innerHTML = `<div class="tool-panel">

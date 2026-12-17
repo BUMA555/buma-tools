@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalog, categoryKeys } from "../src/catalog.js";
+import { games } from "../src/games/catalog.js";
+import { gameCopy } from "../src/game-copy.js";
 import { locales, supportedLocales } from "../src/locales.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -55,31 +57,71 @@ for (const localeCode of supportedLocales) {
   const locale = locales[localeCode];
   await writeRoute(localeCode, null);
   for (const tool of catalog) await writeRoute(localeCode, tool.slug);
+  await writeRoute(localeCode, null, null, true);
+  for (const game of games) await writeRoute(localeCode, null, game.slug);
 
-  async function writeRoute(code, slug) {
+  async function writeRoute(code, slug = null, gameSlug = null, gamesIndex = false) {
     const currentLocale = locales[code];
-    const route = slug ? `${code}/${slug}/` : `${code}/`;
+    const currentGame = gameSlug ? games.find((item) => item.slug === gameSlug) : null;
+    if (gameSlug && !currentGame) throw new Error(`Unknown game route: ${gameSlug}`);
+    const gameLocale = gameCopy[code];
+    const currentGameCopy = currentGame ? gameLocale.games[currentGame.module] : null;
+    const route = currentGame
+      ? `${code}/games/${currentGame.slug}/`
+      : gamesIndex
+        ? `${code}/games/`
+        : slug
+          ? `${code}/${slug}/`
+          : `${code}/`;
     const canonical = `${siteRoot}${route}`;
-    const title = slug
+    const title = currentGame
+      ? `${currentGameCopy.title} | ${gameLocale.ui.gamesNav} | Buma Tools`
+      : gamesIndex
+        ? `${gameLocale.ui.gamesTitle} | Buma Tools`
+        : slug
       ? `${currentLocale.tools[slug].title} | Buma Tools`
       : currentLocale.ui.pageTitle;
-    const description = slug
+    const description = currentGame
+      ? currentGameCopy.description
+      : gamesIndex
+        ? gameLocale.ui.gamesDescription
+        : slug
       ? currentLocale.tools[slug].description
       : currentLocale.ui.pageDescription;
     const alternates = [
       ...supportedLocales.map((alternate) =>
-        `<link rel="alternate" hreflang="${alternate}" href="${escapeAttribute(`${siteRoot}${alternate}/${slug ? `${slug}/` : ""}`)}">`
+        `<link rel="alternate" hreflang="${alternate}" href="${escapeAttribute(`${siteRoot}${pagePath(alternate, { slug, gameSlug, gamesIndex })}`)}">`
       ),
-      `<link rel="alternate" hreflang="x-default" href="${escapeAttribute(`${siteRoot}en/${slug ? `${slug}/` : ""}`)}">`
+      `<link rel="alternate" hreflang="x-default" href="${escapeAttribute(`${siteRoot}${pagePath("en", { slug, gameSlug, gamesIndex })}`)}">`
     ].join("\n    ");
     const schema = {
       "@context": "https://schema.org",
-      "@type": slug ? "WebApplication" : "WebSite",
-      name: slug ? currentLocale.tools[slug].title : "Buma Tools",
+      "@type": currentGame
+        ? "VideoGame"
+        : gamesIndex
+          ? "CollectionPage"
+          : slug
+            ? "WebApplication"
+            : "WebSite",
+      name: currentGame
+        ? currentGameCopy.title
+        : gamesIndex
+          ? gameLocale.ui.gamesTitle
+          : slug
+            ? currentLocale.tools[slug].title
+            : "Buma Tools",
       url: canonical,
       inLanguage: code,
       description,
-      ...(slug
+      ...(currentGame
+        ? {
+            applicationCategory: "Game",
+            gamePlatform: "Web browser",
+            genre: currentGame.module === "snake-circuit" ? "Arcade" : "Puzzle",
+            isAccessibleForFree: true,
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
+          }
+        : slug
         ? {
             applicationCategory: "UtilitiesApplication",
             operatingSystem: "Any",
@@ -91,10 +133,13 @@ for (const localeCode of supportedLocales) {
     const siteConfig = {
       locale: code,
       tool: slug,
+      game: gameSlug,
+      gamesIndex,
       basePath,
-      homeHref: `${basePath}${code}/`
+      homeHref: `${basePath}${code}/`,
+      gamesHref: `${basePath}${code}/games/`
     };
-    const mainContent = renderMainContent(code, slug);
+    const mainContent = renderMainContent(code, slug, gameSlug, gamesIndex);
     const replacements = {
       "@@LANG@@": code,
       "@@DIR@@": ["ar", "ur"].includes(code) ? "rtl" : "ltr",
@@ -102,11 +147,15 @@ for (const localeCode of supportedLocales) {
       "@@DESCRIPTION@@": escapeAttribute(description),
       "@@CANONICAL@@": escapeAttribute(canonical),
       "@@ALTERNATES@@": alternates,
+      "@@SCHEMA@@": `<script type="application/ld+json">${JSON.stringify(schema).replaceAll("<", "\\u003c")}</script>`,
       "@@OG_IMAGE@@": escapeAttribute(`${siteRoot}assets/og-card.svg`),
       "@@HOME_HREF@@": escapeAttribute(`${basePath}${code}/`),
+      "@@GAMES_HREF@@": escapeAttribute(`${basePath}${code}/games/`),
       "@@SEARCH@@": escapeAttribute(currentLocale.ui.search),
+      "@@SEARCH_HIDDEN@@": slug || gameSlug ? "hidden" : "",
       "@@LANGUAGE@@": escapeAttribute(currentLocale.ui.language),
       "@@ALL_TOOLS@@": escapeHtml(currentLocale.ui.allTools),
+      "@@GAMES_NAV@@": escapeHtml(gameLocale.ui.gamesNav),
       "@@CATEGORIES@@": escapeHtml(currentLocale.ui.categories),
       "@@BROWSER_ONLY@@": escapeHtml(currentLocale.ui.browserOnly),
       "@@PRIVACY@@": escapeHtml(currentLocale.ui.privacy),
@@ -114,7 +163,8 @@ for (const localeCode of supportedLocales) {
       "@@MAIN_CONTENT@@": mainContent,
       "@@SITE_CONFIG@@": JSON.stringify(siteConfig).replace(/</g, "\\u003c"),
       "@@ASSET_BASE@@": basePath,
-      "@@HOME_ACTIVE@@": slug ? "" : "is-active"
+      "@@HOME_ACTIVE@@": !slug && !gameSlug && !gamesIndex ? "is-active" : "",
+      "@@GAMES_ACTIVE@@": gameSlug || gamesIndex ? "is-active" : ""
     };
 
     let html = compiledTemplate;
@@ -136,15 +186,45 @@ await writeFile(path.join(output, ".nojekyll"), "", "utf8");
 await writeFile(path.join(output, "404.html"), createNotFound(), "utf8");
 await rm(temp, { recursive: true, force: true });
 
-console.log(`Built ${supportedLocales.length * (catalog.length + 1)} localized routes to ${output}`);
+console.log(`Built ${supportedLocales.length * (catalog.length + games.length + 2)} localized routes to ${output}`);
 
-function renderMainContent(localeCode, slug) {
+function renderMainContent(localeCode, slug, gameSlug, gamesIndex) {
   const locale = locales[localeCode];
+  const gameLocale = gameCopy[localeCode];
+  if (gamesIndex) {
+    const cards = games.map((game) => {
+      const copy = gameLocale.games[game.module];
+      return `<a class="tool-card game-directory-card" data-game-card="true" data-slug="${escapeAttribute(game.slug)}" href="${escapeAttribute(`${basePath}${localeCode}/games/${game.slug}/`)}">
+        <span class="tool-icon"><i data-lucide="${escapeAttribute(game.icon)}" aria-hidden="true"></i></span>
+        <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
+        <i class="card-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
+      </a>`;
+    }).join("\n");
+    return `<section class="page-heading">
+      <div><p class="eyebrow">${escapeHtml(gameLocale.ui.gamesNav)}</p><h1>${escapeHtml(gameLocale.ui.gamesTitle)}</h1>
+      <p class="page-description">${escapeHtml(gameLocale.ui.gamesDescription)}</p></div>
+      <span class="tool-count">${games.length}</span>
+    </section>
+    <section class="games-grid" id="game-grid" aria-label="${escapeAttribute(gameLocale.ui.gamesTitle)}">${cards}</section>
+    <p class="empty-state" id="empty-state" hidden>${escapeHtml(gameLocale.ui.noGames)}</p>`;
+  }
+
+  if (gameSlug) {
+    const game = games.find((item) => item.slug === gameSlug);
+    const copy = gameLocale.games[game.module];
+    return `<nav class="breadcrumbs"><a href="${escapeAttribute(`${basePath}${localeCode}/games/`)}">${escapeHtml(gameLocale.ui.gamesNav)}</a><span>/</span><span>${escapeHtml(copy.title)}</span></nav>
+      <section class="page-heading tool-page-heading">
+        <div><p class="eyebrow">${escapeHtml(gameLocale.ui.gamesNav)}</p>
+        <h1>${escapeHtml(copy.title)}</h1><p class="page-description">${escapeHtml(copy.description)}</p></div>
+      </section>
+      <section id="game-app" class="game-workspace" aria-label="${escapeAttribute(copy.title)}"></section>`;
+  }
+
   if (!slug) {
     const cards = catalog.map((tool) => {
       const copy = locale.tools[tool.slug];
-      return `<a class="tool-card" data-tool-card data-category="${tool.category}" href="${escapeAttribute(`${basePath}${localeCode}/${tool.slug}/`)}">
-        <span class="tool-icon" data-icon="${escapeAttribute(tool.icon)}"></span>
+      return `<a class="tool-card" data-tool-card data-slug="${escapeAttribute(tool.slug)}" data-category="${tool.category}" href="${escapeAttribute(`${basePath}${localeCode}/${tool.slug}/`)}">
+        <span class="tool-icon"><i data-lucide="${escapeAttribute(tool.icon)}" aria-hidden="true"></i></span>
         <span class="tool-card-copy"><strong>${escapeHtml(copy.title)}</strong><span>${escapeHtml(copy.description)}</span></span>
         <i class="card-arrow" data-lucide="arrow-up-right" aria-hidden="true"></i>
       </a>`;
@@ -172,6 +252,12 @@ function renderMainContent(localeCode, slug) {
     <section class="tool-intro"><h2>${escapeHtml(locale.ui.aboutTool)}</h2><p>${escapeHtml(toolCopy.intro)}</p></section>`;
 }
 
+function pagePath(localeCode, { slug = null, gameSlug = null, gamesIndex = false }) {
+  if (gameSlug) return `${localeCode}/games/${gameSlug}/`;
+  if (gamesIndex) return `${localeCode}/games/`;
+  return slug ? `${localeCode}/${slug}/` : `${localeCode}/`;
+}
+
 function renderCategoryLinks(localeCode, currentSlug) {
   const locale = locales[localeCode];
   return categoryKeys.map((category) => {
@@ -185,15 +271,20 @@ function renderCategoryLinks(localeCode, currentSlug) {
 }
 
 function createSitemap() {
-  const pages = [null, ...catalog.map((tool) => tool.slug)];
+  const pages = [
+    { slug: null },
+    ...catalog.map((tool) => ({ slug: tool.slug })),
+    { gamesIndex: true },
+    ...games.map((game) => ({ gameSlug: game.slug }))
+  ];
   const urls = [];
-  for (const slug of pages) {
+  for (const page of pages) {
     const alternates = supportedLocales.map((localeCode) => {
-      const href = `${siteRoot}${localeCode}/${slug ? `${slug}/` : ""}`;
+      const href = `${siteRoot}${pagePath(localeCode, page)}`;
       return `<xhtml:link rel="alternate" hreflang="${localeCode}" href="${escapeXml(href)}"/>`;
     }).join("");
     for (const localeCode of supportedLocales) {
-      const href = `${siteRoot}${localeCode}/${slug ? `${slug}/` : ""}`;
+      const href = `${siteRoot}${pagePath(localeCode, page)}`;
       urls.push(`<url><loc>${escapeXml(href)}</loc>${alternates}</url>`);
     }
   }
@@ -207,6 +298,7 @@ function createNotFound() {
 function validateLocales() {
   for (const code of supportedLocales) {
     const locale = locales[code];
+    const gameLocale = gameCopy[code];
     if (!locale) throw new Error(`Missing locale: ${code}`);
     for (const key of requiredUi) {
       if (typeof locale.ui[key] !== "string" || !locale.ui[key].trim()) {
@@ -222,6 +314,16 @@ function validateLocales() {
       const copy = locale.tools[tool.slug];
       if (!copy?.title?.trim() || !copy?.description?.trim() || !copy?.intro?.trim()) {
         throw new Error(`Missing localized content for ${tool.slug} in ${code}`);
+      }
+    }
+    if (!gameLocale?.ui?.gamesNav?.trim() || !gameLocale.ui.gamesTitle?.trim() ||
+        !gameLocale.ui.gamesDescription?.trim() || !gameLocale.ui.noGames?.trim()) {
+      throw new Error(`Missing localized game navigation copy in ${code}`);
+    }
+    for (const game of games) {
+      const copy = gameLocale.games[game.module];
+      if (!copy?.title?.trim() || !copy?.description?.trim()) {
+        throw new Error(`Missing localized content for game ${game.module} in ${code}`);
       }
     }
   }

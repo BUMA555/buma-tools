@@ -16,6 +16,14 @@ A multilingual collection of browser-based utilities. File tools run locally in 
 
 Every route is statically generated in 22 languages for crawlable titles, descriptions, canonical URLs, `hreflang`, and sitemap entries.
 
+## Games
+
+- Number Shift (2048-style puzzle)
+- Hidden Field (minesweeper)
+- Snake Circuit
+
+The games use original names and visuals, run in the browser, and keep best scores locally. Each game has localized routes in the same 22 languages.
+
 ## Development
 
 ```sh
@@ -36,7 +44,7 @@ The GitHub Actions workflow publishes `dist/` to GitHub Pages. It currently targ
 
 `https://buma555.github.io/buma-tools/`
 
-The custom domain is intentionally not configured until its exact registered name and DNS provider are confirmed. Once known, set the Pages custom domain and DNS record, then set `SITE_ORIGIN` to the canonical origin and rebuild.
+`buma55.com` is currently configured for the separate `buma55-home` Pages project, so it is not attached here and its DNS should not be changed for this site. To use a dedicated subdomain, configure that hostname in this repository's Pages settings and add the matching DNS record, then set `SITE_ORIGIN` to the canonical origin and rebuild.
 
 ## Open source components
 
