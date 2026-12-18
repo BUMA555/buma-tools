@@ -47,7 +47,12 @@ import { stacklockCopy } from "./games/stacklock-copy.js";
 import { turngateCopy } from "./games/turngate-copy.js";
 import { collapseCopy } from "./games/collapse-copy.js";
 import { locales, supportedLocales } from "./locales.js";
-import { calculateStreamBudget, formatSubtitles } from "./creator-tools.js";
+import {
+  calculateStreamBudget,
+  extractSubtitleText,
+  formatShortVideoCopy,
+  formatSubtitles
+} from "./creator-tools.js";
 
 const site = window.__BUMA_TOOLS__ ?? {
   locale: "en", tool: null, game: null, gamesIndex: false, basePath: "/"
@@ -244,6 +249,8 @@ const toolRenderers = {
   "timestamp-converter": renderTimestamp,
   "unit-converter": renderUnitConverter,
   "subtitle-maker": renderSubtitleMaker,
+  "subtitle-text-extractor": renderSubtitleTextExtractor,
+  "short-video-copy-formatter": renderShortVideoCopyFormatter,
   "streaming-bitrate-calculator": renderStreamingBitrate,
   "video-cover-maker": renderVideoCover
 };
@@ -782,6 +789,161 @@ function renderSubtitleMaker(root) {
       `subtitles.${format}`
     );
   });
+  update();
+}
+
+function renderSubtitleTextExtractor(root) {
+  root.innerHTML = `<div class="tool-panel creator-tool-panel">
+    <label class="field">${escapeHtml(ui.text)}
+      <textarea id="subtitle-source" class="tool-textarea creator-textarea" dir="auto" spellcheck="false"></textarea>
+    </label>
+    <label class="field">${escapeHtml(ui.subtitleFile)}
+      <input id="subtitle-file" type="file" accept=".srt,.vtt,.txt,text/plain">
+    </label>
+    <p class="field-hint">${escapeHtml(ui.subtitleExtractorHint)}</p>
+    <label class="field creator-output-label">${escapeHtml(ui.output)}
+      <textarea id="subtitle-cleaned" class="tool-textarea creator-textarea" dir="auto" spellcheck="false" readonly></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="button" id="subtitle-extract-clear" type="button"><i data-lucide="trash-2"></i>${escapeHtml(ui.clear)}</button>
+      <button class="button" id="subtitle-extract-copy" type="button" disabled><i data-lucide="copy"></i>${escapeHtml(ui.copy)}</button>
+      <button class="button button-primary" id="subtitle-extract-download" type="button" disabled><i data-lucide="download"></i>${escapeHtml(ui.download)}</button>
+    </div>
+    <p class="status-line" id="tool-status" aria-live="polite"></p>
+  </div>`;
+
+  const source = root.querySelector("#subtitle-source");
+  const output = root.querySelector("#subtitle-cleaned");
+  const copy = root.querySelector("#subtitle-extract-copy");
+  const download = root.querySelector("#subtitle-extract-download");
+  const update = () => {
+    output.value = extractSubtitleText(source.value);
+    const hasOutput = Boolean(output.value.trim());
+    copy.disabled = !hasOutput;
+    download.disabled = !hasOutput;
+    if (hasOutput) setStatus(root, ui.success, "success");
+    else setStatus(root, "", "");
+  };
+
+  source.value = [
+    "WEBVTT",
+    "",
+    "00:00:00.000 --> 00:00:02.000",
+    "Your story starts here.",
+    "",
+    "00:00:02.000 --> 00:00:04.000",
+    "Make every second count."
+  ].join("\n");
+  source.addEventListener("input", update);
+  root.querySelector("#subtitle-file").addEventListener("change", async (event) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setStatus(root, ui.invalidInput, "error");
+      return;
+    }
+    source.value = await file.text();
+    update();
+  });
+  root.querySelector("#subtitle-extract-clear").addEventListener("click", () => {
+    source.value = "";
+    output.value = "";
+    copy.disabled = true;
+    download.disabled = true;
+    setStatus(root, "", "");
+  });
+  copy.addEventListener("click", () => copyText(output.value, root));
+  download.addEventListener("click", () => downloadBlob(
+    new Blob([output.value], { type: "text/plain;charset=utf-8" }),
+    "subtitle-text.txt"
+  ));
+  update();
+}
+
+function renderShortVideoCopyFormatter(root) {
+  const platforms = [
+    ["general", ui.shortCopyGeneral],
+    ["tiktok", "TikTok"],
+    ["instagram", "Instagram Reels"],
+    ["youtube", "YouTube Shorts"],
+    ["douyin", "抖音"],
+    ["kuaishou", "快手"]
+  ];
+  root.innerHTML = `<div class="tool-panel creator-tool-panel">
+    <div class="field-grid short-copy-inputs">
+      <label class="field">${escapeHtml(ui.shortCopyTitle)}
+        <input id="short-copy-title" type="text" maxlength="200">
+      </label>
+      <label class="field">${escapeHtml(ui.shortCopyPlatform)}
+        <select id="short-copy-platform">${platforms.map(([value, label]) =>
+          `<option value="${value}">${escapeHtml(label)}</option>`
+        ).join("")}</select>
+      </label>
+    </div>
+    <label class="field">${escapeHtml(ui.shortCopyBody)}
+      <textarea id="short-copy-body" class="tool-textarea creator-textarea" dir="auto" spellcheck="false"></textarea>
+    </label>
+    <label class="field">${escapeHtml(ui.shortCopyHashtags)}
+      <input id="short-copy-hashtags" type="text" dir="auto" placeholder="#video #creator">
+    </label>
+    <p class="field-hint">${escapeHtml(ui.shortCopyPlatformNote)}</p>
+    <label class="field creator-output-label">${escapeHtml(ui.output)}
+      <textarea id="short-copy-output" class="tool-textarea creator-textarea" dir="auto" spellcheck="false" readonly></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="button" id="short-copy-clear" type="button"><i data-lucide="trash-2"></i>${escapeHtml(ui.clear)}</button>
+      <button class="button" id="short-copy-copy" type="button" disabled><i data-lucide="copy"></i>${escapeHtml(ui.copy)}</button>
+      <button class="button button-primary" id="short-copy-download" type="button" disabled><i data-lucide="download"></i>${escapeHtml(ui.download)}</button>
+    </div>
+    <p class="status-line" id="tool-status" aria-live="polite"></p>
+  </div>`;
+
+  const title = root.querySelector("#short-copy-title");
+  const body = root.querySelector("#short-copy-body");
+  const hashtags = root.querySelector("#short-copy-hashtags");
+  const platform = root.querySelector("#short-copy-platform");
+  const output = root.querySelector("#short-copy-output");
+  const copy = root.querySelector("#short-copy-copy");
+  const download = root.querySelector("#short-copy-download");
+  const update = () => {
+    try {
+      output.value = formatShortVideoCopy({
+        title: title.value,
+        body: body.value,
+        hashtags: hashtags.value,
+        platform: platform.value,
+        labels: {
+          title: ui.shortCopyTitleSection,
+          description: ui.shortCopyDescriptionSection
+        }
+      });
+      copy.disabled = false;
+      download.disabled = false;
+      setStatus(root, ui.success, "success");
+    } catch {
+      output.value = "";
+      copy.disabled = true;
+      download.disabled = true;
+      setStatus(root, "", "");
+    }
+  };
+
+  [title, body, hashtags, platform].forEach((field) => field.addEventListener("input", update));
+  platform.addEventListener("change", update);
+  root.querySelector("#short-copy-clear").addEventListener("click", () => {
+    title.value = "";
+    body.value = "";
+    hashtags.value = "";
+    output.value = "";
+    copy.disabled = true;
+    download.disabled = true;
+    setStatus(root, "", "");
+  });
+  copy.addEventListener("click", () => copyText(output.value, root));
+  download.addEventListener("click", () => downloadBlob(
+    new Blob([output.value], { type: "text/plain;charset=utf-8" }),
+    "short-video-caption.txt"
+  ));
   update();
 }
 

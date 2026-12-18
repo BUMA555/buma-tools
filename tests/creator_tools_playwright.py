@@ -23,11 +23,55 @@ def main():
         )
 
         open_page(page, "zh-CN/")
-        page.locator("#tool-search").fill("字幕")
+        page.locator("#tool-search").fill("字幕文件生成")
         assert page.locator("[data-tool-card]:visible").count() == 1
         assert "subtitle-maker" in page.locator("[data-tool-card]:visible").get_attribute("href")
         page.locator("#tool-search").fill("")
-        assert page.locator("[data-category-filter='creator']").is_visible()
+        assert page.locator("[data-category-filter='shortVideo']").is_visible()
+        page.locator("[data-category-filter='shortVideo']").click()
+        assert page.locator("[data-tool-card]:visible").count() == 4
+
+        open_page(page, "zh-CN/subtitle-text-extractor/")
+        assert page.get_by_text(
+            "仅清理粘贴或导入的字幕文本；不会识别视频语音或抓取视频链接。"
+        ).is_visible()
+        page.locator("#subtitle-source").fill(
+            "1\n00:00:01,000 --> 00:00:02,000\n<i>你好 &amp; 世界</i>"
+        )
+        assert page.locator("#subtitle-cleaned").input_value() == "你好 & 世界"
+        with page.expect_download() as extracted_download:
+            page.locator("#subtitle-extract-download").click()
+        assert extracted_download.value.suggested_filename == "subtitle-text.txt"
+        page.locator("#subtitle-file").set_input_files({
+            "name": "captions.vtt",
+            "mimeType": "text/vtt",
+            "buffer": b"WEBVTT\n\n00:00.000 --> 00:02.000\nLocal subtitle",
+        })
+        assert page.locator("#subtitle-cleaned").input_value() == "Local subtitle"
+        page.screenshot(path="dist/qa-subtitle-text-extractor.png", full_page=True)
+
+        open_page(page, "en/short-video-copy-formatter/")
+        assert page.get_by_text(
+            "Generic formatting only; YouTube Shorts separates title and description. No platform limits or publishing."
+        ).is_visible()
+        page.locator("#short-copy-title").fill("New release")
+        page.locator("#short-copy-body").fill("A quick update")
+        page.locator("#short-copy-hashtags").fill("#news, video")
+        assert page.locator("#short-copy-output").input_value() == (
+            "New release\nA quick update\n\n#news #video"
+        )
+        page.locator("#short-copy-platform").select_option("tiktok")
+        assert page.locator("#short-copy-output").input_value() == (
+            "New release\nA quick update\n\n#news #video"
+        )
+        page.locator("#short-copy-platform").select_option("youtube")
+        assert page.locator("#short-copy-output").input_value() == (
+            "Title: New release\n\nDescription:\nA quick update\n\n#news #video"
+        )
+        page.screenshot(path="dist/qa-short-video-copy-formatter.png", full_page=True)
+        with page.expect_download() as formatted_download:
+            page.locator("#short-copy-download").click()
+        assert formatted_download.value.suggested_filename == "short-video-caption.txt"
 
         open_page(page, "zh-CN/subtitle-maker/")
         assert page.locator("#subtitle-output").input_value().startswith("1\n")
@@ -136,10 +180,13 @@ def main():
         assert mobile.evaluate(
             "window.__coverTextDirection.length > 0 && window.__coverTextDirection.every((item) => item.direction === 'ltr' && item.align === 'left')"
         )
+        open_page(mobile, "ar/short-video-copy-formatter/")
+        assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert mobile.locator("html").get_attribute("dir") == "rtl"
 
         browser.close()
     assert not errors, "\n".join(errors)
-    print("PASS: creator tools search, subtitle formats, bitrate estimates, image export, localization, and mobile layout")
+    print("PASS: short-video tools, subtitle extraction/export, copy layouts, streaming estimates, cover export, localization, and mobile layout")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 import { creatorCopy } from "./creator-copy.js";
+import { shortVideoCopy } from "./short-video-copy.js";
 
 export const supportedLocales = [
   "en", "zh-CN", "zh-TW", "es", "pt-BR", "fr", "de", "ja", "ko", "hi", "ar",
@@ -7,7 +8,7 @@ export const supportedLocales = [
 
 const uiKeys = `allTools|search|categories|home|open|back|input|output|clear|copy|download|generate|convert|format|minify|compress|merge|extract|loading|noFile|privacy|browserOnly|trySample|result|language|pageTitle|pageDescription|sample|text|characters|words|lines|quality|maxWidth|originalSize|newSize|selectFiles|pages|pageRange|cost|price|fee|quantity|discount|salePrice|profit|margin|markup|seconds|milliseconds|dateTime|from|to|length|weight|temperature|celsius|fahrenheit|meters|feet|kilograms|pounds|formatHint|invalidInput|success|error|copySuccess|downloadResult|dropFiles|generateAgain|category|aboutTool`.split("|");
 const extraUiKeys = `uppercase|lowercase|deduplicate|trimLines|now|formatDate|selectCategory|qualityValue|createPdf|downloadPng|color|timestamp|unit|savings|profitHint`.split("|");
-const categoryKeys = ["creator", "developer", "image", "pdf", "business", "time", "conversion"];
+const categoryKeys = ["shortVideo", "creator", "developer", "image", "pdf", "business", "time", "conversion"];
 const toolSlugs = [
   "qr-code-generator", "image-compressor", "pdf-merger", "pdf-page-extractor",
   "json-formatter", "text-counter", "base64-url-encoder", "profit-calculator",
@@ -418,6 +419,7 @@ const extraUi = {
 
 function buildLocale(row, code) {
   const creator = creatorCopy[code];
+  const shortVideo = shortVideoCopy[code];
   const allUiValues = row.ui.split("|");
   const uiValues = allUiValues.slice(0, uiKeys.length);
   const rowExtraValues = allUiValues.slice(uiKeys.length);
@@ -435,8 +437,8 @@ function buildLocale(row, code) {
   if (extraValues.length !== extraUiKeys.length) {
     throw new Error(`${row.label}: expected ${extraUiKeys.length} extra UI strings, received ${extraValues.length}`);
   }
-  const baseCategoryKeys = categoryKeys.filter((key) => key !== "creator");
-  if (!creator || categoryValues.length !== baseCategoryKeys.length) {
+  const baseCategoryKeys = categoryKeys.filter((key) => !["creator", "shortVideo"].includes(key));
+  if (!creator || !shortVideo || categoryValues.length !== baseCategoryKeys.length) {
     throw new Error(`${row.label}: expected ${baseCategoryKeys.length} categories, received ${categoryValues.length}`);
   }
   if (toolRows.length !== toolSlugs.length || toolRows.some((tool) => tool.length !== 2)) {
@@ -447,6 +449,7 @@ function buildLocale(row, code) {
     ...extraUiKeys.map((key, index) => [key, extraValues[index]])
   ]);
   const categories = {
+    shortVideo: shortVideo.category,
     creator: creator.ui.creatorCategory,
     ...Object.fromEntries(baseCategoryKeys.map((key, index) => [key, categoryValues[index]]))
   };
@@ -457,9 +460,9 @@ function buildLocale(row, code) {
   return {
     label: row.label,
     rtl: row.rtl,
-    ui: { ...ui, ...creator.ui },
+    ui: { ...ui, ...creator.ui, ...shortVideo.ui },
     categories,
-    tools: { ...tools, ...creator.tools }
+    tools: { ...tools, ...creator.tools, ...shortVideo.tools }
   };
 }
 

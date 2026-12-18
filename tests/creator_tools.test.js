@@ -1,6 +1,60 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateStreamBudget, formatSubtitles } from "../src/creator-tools.js";
+import {
+  calculateStreamBudget,
+  extractSubtitleText,
+  formatShortVideoCopy,
+  formatSubtitles
+} from "../src/creator-tools.js";
+
+test("extracts plain text from SRT and decodes caption markup", () => {
+  assert.equal(
+    extractSubtitleText(
+      "1\n00:00:01,000 --> 00:00:02,000\n<i>Hello &amp; welcome</i>\n\n2\n00:00:02,000 --> 00:00:03,000\n<b>第二行</b>"
+    ),
+    "Hello & welcome\n第二行"
+  );
+});
+
+test("extracts WebVTT cues, preserves speakers, and skips metadata blocks", () => {
+  assert.equal(
+    extractSubtitleText(
+      "WEBVTT\n\nNOTE generated captions\nmetadata ignored\n\ncue-a\n00:01.000 --> 00:03.000 align:start\n<v Ada>Speech &lt;words&gt;</v>\n\n00:03.000 --> 00:04.000\nNext cue"
+    ),
+    "Ada: Speech <words>\nNext cue"
+  );
+});
+
+test("keeps ordinary transcript lines and removes a UTF-8 byte-order mark", () => {
+  assert.equal(extractSubtitleText("\uFEFFFirst line\nSecond line"), "First line\nSecond line");
+});
+
+test("formats general and YouTube Shorts copy with normalized hashtags", () => {
+  assert.equal(
+    formatShortVideoCopy({
+      title: "A title",
+      body: "A short description",
+      hashtags: "#video, creator",
+      platform: "instagram"
+    }),
+    "A title\nA short description\n\n#video #creator"
+  );
+  assert.equal(
+    formatShortVideoCopy({
+      title: "A title",
+      body: "A short description",
+      hashtags: "shorts",
+      platform: "youtube",
+      labels: { title: "Title", description: "Description" }
+    }),
+    "Title: A title\n\nDescription:\nA short description\n\n#shorts"
+  );
+});
+
+test("rejects empty short-video copy and unsupported layouts", () => {
+  assert.throws(() => formatShortVideoCopy(), RangeError);
+  assert.throws(() => formatShortVideoCopy({ body: "Post", platform: "other" }), TypeError);
+});
 
 test("creates ordered SRT captions and skips empty lines", () => {
   assert.equal(

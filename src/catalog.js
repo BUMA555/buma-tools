@@ -67,7 +67,7 @@ export const catalog = [
   },
   {
     slug: "subtitle-maker",
-    category: "creator",
+    category: "shortVideo",
     icon: "captions",
     searchTerms: ["subtitle generator", "srt maker", "vtt", "captions", "transcript to subtitles"]
   },
@@ -79,10 +79,22 @@ export const catalog = [
   },
   {
     slug: "video-cover-maker",
-    category: "creator",
+    category: "shortVideo",
     icon: "panels-top-left",
     searchTerms: ["youtube thumbnail maker", "video cover", "thumbnail creator", "stream cover"]
+  },
+  {
+    slug: "subtitle-text-extractor",
+    category: "shortVideo",
+    icon: "file-text",
+    searchTerms: ["srt to text", "vtt transcript", "subtitle text extractor", "caption cleaner", "提取字幕文案", "srt转文字"]
+  },
+  {
+    slug: "short-video-copy-formatter",
+    category: "shortVideo",
+    icon: "clipboard",
+    searchTerms: ["short video caption formatter", "social media caption", "video post copy", "tiktok caption", "reels caption", "shorts description"]
   }
 ];
 
-export const categoryKeys = ["creator", "developer", "image", "pdf", "business", "time", "conversion"];
+export const categoryKeys = ["shortVideo", "creator", "developer", "image", "pdf", "business", "time", "conversion"];

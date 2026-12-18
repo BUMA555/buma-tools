@@ -14,10 +14,13 @@ A multilingual collection of browser-based utilities. File tools run locally in 
 - Unix timestamp converter
 - Length, weight, and temperature converter
 - Subtitle file maker (SRT and WebVTT)
+- Subtitle text extractor for local SRT and WebVTT files
+- Short-video caption formatter for TikTok, Reels, Shorts, Douyin, and Kuaishou
 - Livestream bitrate, upload-speed, and data-use calculator
 - Video and livestream cover designer with local PNG export
 
 The subtitle maker formats a supplied transcript with adjustable fixed timing. It does not transcribe audio or automatically align speech.
+The subtitle text extractor cleans subtitle text that you paste or select from your device; it does not fetch videos or remove watermarks. Social platform presets only format supplied text and do not publish content or enforce changing platform limits.
 
 Every route is statically generated in 22 languages for crawlable titles, descriptions, canonical URLs, `hreflang`, and sitemap entries.
 
