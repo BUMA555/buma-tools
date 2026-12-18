@@ -445,7 +445,7 @@ def main():
     assert not browser_errors, "\n".join(browser_errors)
     sitemap = ElementTree.parse("dist/sitemap.xml").getroot()
     namespace = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-    assert len(sitemap.findall("s:url", namespace)) == 418
+    assert len(sitemap.findall("s:url", namespace)) == 484
     print("PASS: localized directory, Crossfall, Turngate, SEO metadata, all games, and mobile layouts")
 
 

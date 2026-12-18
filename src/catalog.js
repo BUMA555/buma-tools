@@ -64,7 +64,25 @@ export const catalog = [
     category: "conversion",
     icon: "ruler",
     searchTerms: ["unit converter", "length converter", "weight converter", "temperature converter"]
+  },
+  {
+    slug: "subtitle-maker",
+    category: "creator",
+    icon: "captions",
+    searchTerms: ["subtitle generator", "srt maker", "vtt", "captions", "transcript to subtitles"]
+  },
+  {
+    slug: "streaming-bitrate-calculator",
+    category: "creator",
+    icon: "radio",
+    searchTerms: ["streaming bitrate calculator", "live stream bandwidth", "upload speed", "stream data usage"]
+  },
+  {
+    slug: "video-cover-maker",
+    category: "creator",
+    icon: "panels-top-left",
+    searchTerms: ["youtube thumbnail maker", "video cover", "thumbnail creator", "stream cover"]
   }
 ];
 
-export const categoryKeys = ["developer", "image", "pdf", "business", "time", "conversion"];
+export const categoryKeys = ["creator", "developer", "image", "pdf", "business", "time", "conversion"];

@@ -13,6 +13,11 @@ A multilingual collection of browser-based utilities. File tools run locally in 
 - Profit, margin, markup, and discount calculators
 - Unix timestamp converter
 - Length, weight, and temperature converter
+- Subtitle file maker (SRT and WebVTT)
+- Livestream bitrate, upload-speed, and data-use calculator
+- Video and livestream cover designer with local PNG export
+
+The subtitle maker formats a supplied transcript with adjustable fixed timing. It does not transcribe audio or automatically align speech.
 
 Every route is statically generated in 22 languages for crawlable titles, descriptions, canonical URLs, `hreflang`, and sitemap entries.
 
@@ -48,6 +53,17 @@ The GitHub Actions workflow publishes `dist/` to GitHub Pages. It currently targ
 `https://buma555.github.io/buma-tools/`
 
 `buma55.com` is currently configured for the separate `buma55-home` Pages project, so it is not attached here and its DNS should not be changed for this site. To use a dedicated subdomain, configure that hostname in this repository's Pages settings and add the matching DNS record, then set `SITE_ORIGIN` to the canonical origin and rebuild.
+
+### Release Checks
+
+1. Run `npm test`.
+2. Build using the production `BASE_PATH` and `SITE_ORIGIN` above, not the default root-path build.
+3. Preview `dist/` with `npm run preview -- --outDir dist --base /buma-tools/ --port 4176 --strictPort`.
+4. Set `TOOL_TEST_BASE` and `GAME_TEST_BASE` to `http://127.0.0.1:4176/buma-tools`, then run `tests/creator_tools_playwright.py` and `tests/games_playwright.py` with Python and Playwright installed.
+5. Check `git diff --check`, commit the intended source files, and push to `main`.
+6. Confirm the Pages workflow succeeds, then repeat the creator-tools test with `TOOL_TEST_BASE=https://buma555.github.io/buma-tools`.
+
+On Windows, set environment variables using `$env:NAME = 'value'` in PowerShell and use `py -3.12` if `python` resolves to the Windows Store alias. Do not commit `dist/`, screenshots, or local credentials.
 
 ## Open source components
 

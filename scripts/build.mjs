@@ -28,7 +28,11 @@ const requiredUi = [
   "pounds", "formatHint", "invalidInput", "success", "error", "copySuccess", "downloadResult",
   "dropFiles", "generateAgain", "category", "aboutTool", "uppercase", "lowercase",
   "deduplicate", "trimLines", "now", "formatDate", "selectCategory", "qualityValue",
-  "createPdf", "downloadPng", "color", "timestamp", "unit", "savings", "profitHint"
+  "createPdf", "downloadPng", "color", "timestamp", "unit", "savings", "profitHint",
+  "creatorCategory", "subtitleHint", "startOffset", "captionSeconds", "gapSeconds",
+  "captionCount", "videoBitrate", "audioBitrate", "reservePercent", "streamHours",
+  "totalBitrate", "uploadTarget", "dataEstimate", "coverHeading", "coverSubheading",
+  "coverTag", "aspectRatio", "backgroundImage", "coverAccent", "coverPreview"
 ];
 
 assertInside(root, output);
@@ -98,7 +102,11 @@ for (const localeCode of supportedLocales) {
         ? gameLocale.ui.gamesDescription
         : slug
       ? currentLocale.tools[slug].description
-      : currentLocale.ui.pageDescription;
+      : `${currentLocale.ui.pageDescription} ${currentLocale.categories.creator}: ${
+          ["subtitle-maker", "streaming-bitrate-calculator", "video-cover-maker"]
+            .map((toolSlug) => currentLocale.tools[toolSlug].title)
+            .join(", ")
+        }.`;
     const alternates = [
       ...supportedLocales.map((alternate) =>
         `<link rel="alternate" hreflang="${alternate}" href="${escapeAttribute(`${siteRoot}${pagePath(alternate, { slug, gameSlug, gamesIndex })}`)}">`

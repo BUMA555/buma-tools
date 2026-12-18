@@ -35,7 +35,10 @@ import {
   FilePlus2,
   Gamepad2,
   Grid2X2,
-  Map
+  Map,
+  Captions,
+  Radio,
+  PanelsTopLeft
 } from "lucide";
 import { catalog, categoryKeys } from "./catalog.js";
 import { games } from "./games/catalog.js";
@@ -44,6 +47,7 @@ import { stacklockCopy } from "./games/stacklock-copy.js";
 import { turngateCopy } from "./games/turngate-copy.js";
 import { collapseCopy } from "./games/collapse-copy.js";
 import { locales, supportedLocales } from "./locales.js";
+import { calculateStreamBudget, formatSubtitles } from "./creator-tools.js";
 
 const site = window.__BUMA_TOOLS__ ?? {
   locale: "en", tool: null, game: null, gamesIndex: false, basePath: "/"
@@ -88,7 +92,10 @@ const iconSet = {
   FilePlus2,
   Gamepad2,
   Grid2X2,
-  Map
+  Map,
+  Captions,
+  Radio,
+  PanelsTopLeft
 };
 let activeCategory = "all";
 let activeSearch = "";
@@ -235,7 +242,10 @@ const toolRenderers = {
   "profit-calculator": renderProfitCalculator,
   "discount-calculator": renderDiscountCalculator,
   "timestamp-converter": renderTimestamp,
-  "unit-converter": renderUnitConverter
+  "unit-converter": renderUnitConverter,
+  "subtitle-maker": renderSubtitleMaker,
+  "streaming-bitrate-calculator": renderStreamingBitrate,
+  "video-cover-maker": renderVideoCover
 };
 
 setupTool();
@@ -694,6 +704,353 @@ function renderUnitConverter(root) {
   to.addEventListener("change", calculate);
   value.addEventListener("input", calculate);
   configure();
+}
+
+function renderSubtitleMaker(root) {
+  root.innerHTML = `<div class="tool-panel creator-tool-panel">
+    <label class="field">${escapeHtml(ui.text)}
+      <textarea id="subtitle-text" class="tool-textarea creator-textarea" dir="auto" spellcheck="false" placeholder="First caption&#10;Second caption&#10;Third caption"></textarea>
+      <span class="field-hint">${escapeHtml(ui.subtitleHint)}</span>
+    </label>
+    <div class="field-grid subtitle-settings">
+      <label class="field">${escapeHtml(ui.startOffset)}<input id="subtitle-start" type="number" min="0" step="0.1" value="0"></label>
+      <label class="field">${escapeHtml(ui.captionSeconds)}<input id="subtitle-duration" type="number" min="0.1" step="0.1" value="3"></label>
+      <label class="field">${escapeHtml(ui.gapSeconds)}<input id="subtitle-gap" type="number" min="0" step="0.1" value="0"></label>
+    </div>
+    <div class="creator-toolbar">
+      <div class="segmented-control" role="group" aria-label="${escapeAttr(ui.output)}">
+        <button type="button" data-subtitle-format="srt" aria-pressed="true">SRT</button>
+        <button type="button" data-subtitle-format="vtt" aria-pressed="false">WebVTT</button>
+      </div>
+      <span class="toolbar-spacer"></span>
+      <span class="creator-count" id="subtitle-count">0 ${escapeHtml(ui.captionCount)}</span>
+    </div>
+    <label class="field creator-output-label">${escapeHtml(ui.output)}
+      <textarea id="subtitle-output" class="tool-textarea creator-textarea" dir="auto" spellcheck="false" readonly></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="button" id="subtitle-copy" type="button" disabled><i data-lucide="copy"></i>${escapeHtml(ui.copy)}</button>
+      <button class="button button-primary" id="subtitle-download" type="button" disabled><i data-lucide="download"></i>${escapeHtml(ui.download)}</button>
+    </div>
+    <p class="status-line" id="tool-status" aria-live="polite"></p>
+  </div>`;
+  let format = "srt";
+  const input = root.querySelector("#subtitle-text");
+  const output = root.querySelector("#subtitle-output");
+  const update = () => {
+    const captions = input.value.split(/\r\n|\r|\n/).map((line) => line.trim()).filter(Boolean);
+    root.querySelector("#subtitle-count").textContent = `${formatNumber(captions.length)} ${ui.captionCount}`;
+    if (!captions.length) {
+      output.value = "";
+      root.querySelector("#subtitle-copy").disabled = true;
+      root.querySelector("#subtitle-download").disabled = true;
+      setStatus(root, "", "");
+      return;
+    }
+    try {
+      output.value = formatSubtitles(input.value, {
+        format,
+        startOffset: numberValue(root, "subtitle-start"),
+        captionSeconds: numberValue(root, "subtitle-duration"),
+        gapSeconds: numberValue(root, "subtitle-gap")
+      });
+      root.querySelector("#subtitle-copy").disabled = false;
+      root.querySelector("#subtitle-download").disabled = false;
+      setStatus(root, ui.success, "success");
+    } catch {
+      output.value = "";
+      root.querySelector("#subtitle-copy").disabled = true;
+      root.querySelector("#subtitle-download").disabled = true;
+      setStatus(root, ui.invalidInput, "error");
+    }
+  };
+  input.value = "Your story starts here.\nMake every second count.";
+  input.addEventListener("input", update);
+  root.querySelectorAll("[data-subtitle-format]").forEach((button) => button.addEventListener("click", () => {
+    format = button.dataset.subtitleFormat;
+    root.querySelectorAll("[data-subtitle-format]").forEach((item) => {
+      item.setAttribute("aria-pressed", String(item === button));
+    });
+    update();
+  }));
+  root.querySelectorAll("#subtitle-start, #subtitle-duration, #subtitle-gap")
+    .forEach((field) => field.addEventListener("input", update));
+  root.querySelector("#subtitle-copy").addEventListener("click", () => copyText(output.value, root));
+  root.querySelector("#subtitle-download").addEventListener("click", () => {
+    if (output.value) downloadBlob(
+      new Blob([output.value], { type: format === "srt" ? "application/x-subrip;charset=utf-8" : "text/vtt;charset=utf-8" }),
+      `subtitles.${format}`
+    );
+  });
+  update();
+}
+
+function renderStreamingBitrate(root) {
+  root.innerHTML = `<div class="tool-panel creator-tool-panel">
+    <div class="field-grid stream-inputs">
+      <label class="field">${escapeHtml(ui.videoBitrate)}
+        <input id="stream-video-kbps" type="number" min="1" max="100000" step="100" value="6000">
+      </label>
+      <label class="field">${escapeHtml(ui.audioBitrate)}
+        <input id="stream-audio-kbps" type="number" min="0" max="1000" step="16" value="160">
+      </label>
+      <label class="field">${escapeHtml(ui.reservePercent)}
+        <input id="stream-reserve" type="number" min="0" max="200" step="5" value="30">
+      </label>
+      <label class="field">${escapeHtml(ui.streamHours)}
+        <input id="stream-hours" type="number" min="0" max="1000" step="0.5" value="1">
+      </label>
+    </div>
+    <div class="stats-row stream-metrics">
+      <div class="stat-item"><span class="stat-label">${escapeHtml(ui.totalBitrate)}</span><strong class="stat-value" id="stream-total">-</strong></div>
+      <div class="stat-item"><span class="stat-label">${escapeHtml(ui.uploadTarget)}</span><strong class="stat-value" id="stream-upload">-</strong></div>
+      <div class="stat-item"><span class="stat-label">${escapeHtml(ui.dataEstimate)}</span><strong class="stat-value" id="stream-data">-</strong></div>
+    </div>
+    <p class="field-hint creator-calculator-note">${escapeHtml(locale.tools["streaming-bitrate-calculator"].description)}</p>
+    <p class="status-line" id="tool-status" aria-live="polite"></p>
+  </div>`;
+  const update = () => {
+    try {
+      const budget = calculateStreamBudget({
+        videoKbps: numberValue(root, "stream-video-kbps"),
+        audioKbps: numberValue(root, "stream-audio-kbps"),
+        reservePercent: numberValue(root, "stream-reserve"),
+        hours: numberValue(root, "stream-hours")
+      });
+      root.querySelector("#stream-total").textContent = `${formatNumber(budget.totalKbps)} kbps`;
+      root.querySelector("#stream-upload").textContent = `${formatNumber(budget.uploadMbps)} Mbps`;
+      root.querySelector("#stream-data").textContent = `${formatNumber(budget.dataGigabytes)} GB`;
+      setStatus(root, "", "");
+    } catch {
+      for (const id of ["stream-total", "stream-upload", "stream-data"]) {
+        root.querySelector(`#${id}`).textContent = "-";
+      }
+      setStatus(root, ui.invalidInput, "error");
+    }
+  };
+  root.querySelectorAll("input").forEach((input) => input.addEventListener("input", update));
+  update();
+}
+
+function renderVideoCover(root) {
+  const colors = ["#146d5a", "#d86b4b", "#a98417", "#3f6f8f"];
+  root.innerHTML = `<div class="tool-panel creator-tool-panel">
+    <div class="cover-maker-layout">
+      <div class="cover-maker-controls">
+        <label class="field">${escapeHtml(ui.coverHeading)}
+          <input id="cover-title" type="text" maxlength="90">
+        </label>
+        <label class="field">${escapeHtml(ui.coverSubheading)}
+          <input id="cover-subtitle" type="text" maxlength="120">
+        </label>
+        <label class="field">${escapeHtml(ui.coverTag)}
+          <input id="cover-kicker" type="text" maxlength="32" value="LIVE">
+        </label>
+        <label class="field">
+          ${escapeHtml(ui.aspectRatio)}
+          <select id="cover-ratio">
+            <option value="16:9">16:9</option>
+            <option value="1:1">1:1</option>
+            <option value="9:16">9:16</option>
+          </select>
+        </label>
+        <div class="field">
+          <span>${escapeHtml(ui.coverAccent)}</span>
+          <div class="creator-swatches" role="group" aria-label="${escapeAttr(ui.coverAccent)}">
+            ${colors.map((color, index) => `<button type="button" data-cover-color="${color}" aria-label="${escapeAttr(color)}" title="${escapeAttr(color)}" aria-pressed="${index === 0}"></button>`).join("")}
+          </div>
+        </div>
+        <label class="field">${escapeHtml(ui.backgroundImage)}
+          <input id="cover-image" type="file" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <div class="cover-control-actions">
+          <button class="button" id="cover-clear-bg" type="button" title="${escapeAttr(ui.clear)}" aria-label="${escapeAttr(ui.clear)}"><i data-lucide="trash-2"></i></button>
+          <button class="button button-primary" id="cover-download" type="button"><i data-lucide="download"></i>${escapeHtml(ui.downloadPng)}</button>
+        </div>
+      </div>
+      <div class="cover-preview-column">
+        <span class="cover-preview-label">${escapeHtml(ui.coverPreview)}</span>
+        <div class="cover-canvas-frame"><canvas id="cover-canvas" aria-label="${escapeAttr(ui.coverPreview)}"></canvas></div>
+        <p class="field-hint">${escapeHtml(ui.browserOnly)}</p>
+      </div>
+    </div>
+    <p class="status-line" id="tool-status" aria-live="polite"></p>
+  </div>`;
+  const canvas = root.querySelector("#cover-canvas");
+  const context = canvas.getContext("2d");
+  const title = root.querySelector("#cover-title");
+  const subtitle = root.querySelector("#cover-subtitle");
+  const kicker = root.querySelector("#cover-kicker");
+  const ratio = root.querySelector("#cover-ratio");
+  let accent = colors[0];
+  let background = null;
+  let backgroundUrl = "";
+  title.value = locale.tools["video-cover-maker"].title;
+  subtitle.value = locale.tools["video-cover-maker"].description;
+
+  const draw = () => {
+    const dimensions = { "16:9": [1280, 720], "1:1": [1000, 1000], "9:16": [720, 1280] }[ratio.value];
+    const [width, height] = dimensions;
+    canvas.width = width;
+    canvas.height = height;
+    canvas.dataset.ratio = ratio.value;
+    context.clearRect(0, 0, width, height);
+    context.direction = "ltr";
+    context.textAlign = "left";
+    context.textBaseline = "top";
+    if (background) {
+      const scale = Math.max(width / background.naturalWidth, height / background.naturalHeight);
+      const sourceWidth = width / scale;
+      const sourceHeight = height / scale;
+      context.drawImage(
+        background,
+        (background.naturalWidth - sourceWidth) / 2,
+        (background.naturalHeight - sourceHeight) / 2,
+        sourceWidth,
+        sourceHeight,
+        0,
+        0,
+        width,
+        height
+      );
+      context.fillStyle = "rgba(15, 28, 24, 0.62)";
+    } else {
+      context.fillStyle = "#172521";
+    }
+    context.fillRect(0, 0, width, height);
+
+    const compact = ratio.value === "9:16";
+    const marginX = width * (compact ? 0.09 : 0.085);
+    const contentWidth = width * (compact ? 0.82 : 0.72);
+    const centerX = width * (compact ? 0.5 : 0.78);
+    const circleRadius = Math.min(width, height) * (compact ? 0.27 : 0.42);
+    const circleY = height * (compact ? 0.75 : 0.53);
+    context.save();
+    context.globalAlpha = background ? 0.32 : 0.72;
+    context.strokeStyle = accent;
+    context.lineWidth = Math.max(3, width * 0.006);
+    context.beginPath();
+    context.arc(centerX, circleY, circleRadius, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+
+    context.fillStyle = accent;
+    context.fillRect(0, 0, width * 0.014, height);
+    const top = height * (compact ? 0.27 : 0.3);
+    context.font = `700 ${Math.max(22, width * 0.018)}px Inter, system-ui, sans-serif`;
+    context.fillStyle = "#ffffff";
+    context.globalAlpha = 0.9;
+    context.fillText((kicker.value.trim() || "VIDEO").toLocaleUpperCase(localeCode), marginX, top - height * 0.1);
+    context.globalAlpha = 1;
+
+    let fontSize = Math.min(width * (compact ? 0.105 : 0.092), height * 0.17, 112);
+    let lines = [];
+    let lineHeight = 0;
+    do {
+      context.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+      lines = wrapCanvasText(context, title.value.trim() || locale.tools["video-cover-maker"].title, contentWidth);
+      lineHeight = fontSize * 1.13;
+      if (lines.length * lineHeight <= height * (compact ? 0.38 : 0.43)) break;
+      fontSize *= 0.9;
+    } while (fontSize > 22);
+    context.font = `800 ${fontSize}px Inter, system-ui, sans-serif`;
+    context.fillStyle = "#ffffff";
+    const titleTop = top;
+    lines.forEach((line, index) => context.fillText(line, marginX, titleTop + index * lineHeight, contentWidth));
+
+    context.font = `500 ${Math.max(22, Math.min(width * (compact ? 0.036 : 0.023), 30))}px Inter, system-ui, sans-serif`;
+    context.fillStyle = "#e6eeea";
+    context.globalAlpha = 0.94;
+    const subLines = wrapCanvasText(context, subtitle.value.trim(), contentWidth);
+    const subTop = titleTop + lines.length * lineHeight + height * 0.055;
+    subLines.slice(0, compact ? 3 : 2).forEach((line, index) => {
+      context.fillText(line, marginX, subTop + index * Math.max(20, height * 0.04), contentWidth);
+    });
+    context.globalAlpha = 1;
+    context.fillStyle = accent;
+    context.fillRect(marginX, height * 0.87, Math.min(width * 0.16, 140), Math.max(5, height * 0.009));
+  };
+
+  title.addEventListener("input", draw);
+  subtitle.addEventListener("input", draw);
+  kicker.addEventListener("input", draw);
+  ratio.addEventListener("change", draw);
+  root.querySelectorAll("[data-cover-color]").forEach((button) => {
+    button.style.backgroundColor = button.dataset.coverColor;
+    button.addEventListener("click", () => {
+      accent = button.dataset.coverColor;
+      root.querySelectorAll("[data-cover-color]").forEach((item) => {
+        item.setAttribute("aria-pressed", String(item === button));
+      });
+      draw();
+    });
+  });
+  root.querySelector("#cover-image").addEventListener("change", async (event) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setStatus(root, ui.invalidInput, "error");
+    if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+    backgroundUrl = URL.createObjectURL(file);
+    try {
+      const loaded = await loadImage(backgroundUrl);
+      if (loaded.src === backgroundUrl) {
+        background = loaded;
+        setStatus(root, ui.success, "success");
+        draw();
+      }
+    } catch {
+      setStatus(root, ui.invalidInput, "error");
+    }
+  });
+  root.querySelector("#cover-clear-bg").addEventListener("click", () => {
+    background = null;
+    root.querySelector("#cover-image").value = "";
+    if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+    backgroundUrl = "";
+    draw();
+    setStatus(root, "", "");
+  });
+  root.querySelector("#cover-download").addEventListener("click", () => {
+    try {
+      downloadDataUrl(canvas.toDataURL("image/png"), "video-cover.png");
+      setStatus(root, ui.success, "success");
+    } catch {
+      setStatus(root, ui.error, "error");
+    }
+  });
+  draw();
+}
+
+function wrapCanvasText(context, text, maxWidth) {
+  const lines = [];
+  for (const paragraph of String(text).split(/\r?\n/)) {
+    if (!paragraph) {
+      lines.push("");
+      continue;
+    }
+    let line = "";
+    for (const word of paragraph.match(/\S+\s*/gu) ?? [paragraph]) {
+      if (context.measureText(`${line}${word}`).width <= maxWidth) {
+        line += word;
+        continue;
+      }
+      if (line.trim()) lines.push(line.trimEnd());
+      if (context.measureText(word.trim()).width <= maxWidth) {
+        line = word.trimStart();
+        continue;
+      }
+      line = "";
+      for (const character of Array.from(word.trim())) {
+        if (line && context.measureText(`${line}${character}`).width > maxWidth) {
+          lines.push(line);
+          line = "";
+        }
+        line += character;
+      }
+    }
+    if (line) lines.push(line.trimEnd());
+  }
+  return lines.length ? lines : [""];
 }
 
 function convertUnits(kind, value, from, to) {
